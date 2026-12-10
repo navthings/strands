@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#F5F0E3">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>strands</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #F5F0E3; }
+  #dialog { position: fixed; inset: 0 0 32px 0; }
+  .dots { position: fixed; inset: 0; pointer-events: none; background-image: radial-gradient(circle, #E6DDC9 0.9px, transparent 1.3px); background-size: 19px 19px; background-position: center; }
+  #play { position: fixed; inset: 0 0 32px 0; display: none; place-items: center; }
+  #grid { display: grid; grid-template-columns: repeat(6, auto); gap: clamp(4px, 1.4vw, 12px); font: clamp(24px, 6vw, 36px) 'Jua', ui-sans-serif, system-ui, sans-serif; color: #2E211B; }
+  .tile { width: clamp(40px, 10vw, 56px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; opacity: 0; }
+  .foot { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 14px; font: 13px 'Jua', ui-sans-serif, system-ui, sans-serif; z-index: 10; }
+  .foot a { color: #b0a282; text-decoration: none; }
+  .foot a:hover { color: #C06225; }
+</style>
+</head>
+<body>
+<div class="dots"></div>
+<div id="dialog"></div>
+<div id="play"><div id="grid"></div></div>
+<footer class="foot"><a href="https://navthings.github.io">nav</a><a href="credits.html">credits</a></footer>
+
+<script type="module">
+import { mountDialog, spring } from './dialog.js'
+
+// lines
+const LINES = [
+  { text: 'hi [wobble]hack club![/wobble]', choices: { 'hello!': 'nav', 'who are you?': 'nav' } },
+  { id: 'nav', text: "i'm nav!" },
+  'this is strands. i play it [shake]way[/shake] too much',
+  { text: 'have you played it before?', choices: { 'yep': 'yes', 'nope': 'tutorial' } },
+
+  { id: 'yes', text: '[shake]AMAZING!![/shake]' },
+  { text: 'then you know the drill. [wobble]have fun![/wobble]', end: true },
+
+  { id: 'tutorial', text: "ok quick crash course, it's easy" },
+  'drag through letters to spell words.\nany direction works, even diagonal',
+  'every word fits a [underline]theme[/underline]',
+  'one word, the [wobble]spangram[/wobble],\nstretches all the way across the board',
+  'every letter gets used once. no leftovers',
+  { text: 'ready? [arrow]→[/arrow]', choices: { "let's go": 'end', 'say that again': 'tutorial' } },
+]
+
+// settings
+const SETTINGS = {
+  bubbleColor: '#2E211B',
+  choiceColor: '#3E2E26',
+  textColor: '#EAE0C7',
+  accent: '#C06225',
+  highlight: '#9CB9B7',
+  hintColor: '#b0a282',
+  onAudio: (on) => (on ? startMusic() : stopMusic()),
+  sounds: {
+    next: '', // click
+    choose: '', // answer
+  },
+  volume: 1,
+  speed: 1, // multiplier
+  loop: false, // replay
+  onEnd: () => setTimeout(startGame, 150),
+}
+
+// music
+const MUSIC = { src: 'sfx/music.mp3', volume: 0.3 }
+let music = null
+
+function startMusic() {
+  if (music) return
+  const ctx = new (window.AudioContext || window.webkitAudioContext)()
+  const el = new Audio(MUSIC.src)
+  el.loop = true
+  const gain = ctx.createGain()
+  gain.gain.value = 0
+  ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination)
+  el.play().catch((err) => console.warn('music: could not play', err))
+  gain.gain.linearRampToValueAtTime(MUSIC.volume, ctx.currentTime + 3)
+  music = { el, ctx, gain }
+}
+
+function stopMusic() {
+  if (!music) return
+  music.el.pause()
+  music.ctx.close()
+  music = null
+}
+
+// game
+function startGame() {
+  const grid = document.getElementById('grid')
+  if (!grid.children.length) {
+    const abc = 'ABCDEFGHIKLMNOPRSTUWY'
+    for (let i = 0; i < 48; i++) {
+      const tile = document.createElement('div')
+      tile.className = 'tile'
+      tile.textContent = abc[Math.floor(Math.random() * abc.length)]
+      grid.appendChild(tile)
+    }
+  }
+  document.getElementById('play').style.display = 'grid'
+
+  // ripple
+  const box = grid.getBoundingClientRect()
+  const ox = box.left + box.width / 2, oy = box.bottom
+  const pop = spring(420, 22)
+  for (const tile of grid.querySelectorAll('.tile')) {
+    const r = tile.getBoundingClientRect()
+    const dist = Math.hypot(r.left + r.width / 2 - ox, r.top + r.height / 2 - oy)
+    tile.animate(
+      [{ opacity: 0, transform: 'translateY(24px) scale(0.3)' }, { opacity: 1, transform: 'none' }],
+      { ...pop, delay: dist * 1.4, fill: 'both' },
+    )
+  }
+  setTimeout(() => document.getElementById('dialog')?.remove(), 600)
+}
+
+mountDialog(document.getElementById('dialog'), LINES, SETTINGS)
+</script>
+</body>
+</html>
