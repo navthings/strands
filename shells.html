@@ -11,7 +11,7 @@ button:hover{color:#C06225}button:focus-visible{outline:2px solid #C06225}
 #dialog{position:fixed;left:0;right:0;bottom:28px;height:540px;z-index:40;pointer-events:none}#dialog .dlg-scene{pointer-events:auto}
 #pick .flame,#pick .sway{animation:none}
 @view-transition{navigation:auto}
-#end{position:fixed;inset:0;z-index:50;display:grid;place-items:center;color:#EAE0C7;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#end{background:transparent;position:fixed;inset:0;z-index:50;display:grid;place-items:center;color:#EAE0C7;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #end svg{position:absolute;inset:0;width:100%;height:100%}
 .et{position:relative;max-width:min(780px,86vw);text-align:center;font-size:clamp(28px,4.6vw,52px);line-height:1.3;text-wrap:balance}.et span{display:inline-block}
 .eh{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:15px;color:#b0a282;opacity:0;transition:opacity .6s}.eh.on{opacity:1}.eh a{color:#b0a282}
@@ -90,7 +90,7 @@ function draw(c,h){if(h!==c.h){c.el.innerHTML=h;c.h=h}}
 // only redraw what changed, so sleeping snakes keep breathing
 function jumps(){for(const n of feet)draw(slot('l'+n,$('lad')),ladder(n))
 const hs=order(heads);for(const n of hs)draw(slot('s'+n,n===EAT?$('top'):$('snk')),snake(n,heads.indexOf(n)))
-const k=hs.join()+EAT;if(k!==jumps.k){jumps.k=k;for(const n of hs)if(n!==EAT&&$('snk').lastChild!==CACHE['s'+n].el)$('snk').appendChild(CACHE['s'+n].el)}}
+const k=hs.join()+EAT;if(k!==jumps.k){jumps.k=k;const sk=$('snk');let i=0;for(const n of hs){if(n===EAT)continue;const el=CACHE['s'+n].el;if(sk.children[i]!==el)sk.insertBefore(el,sk.children[i]||null);i++}}}
 let pos=1,turn=0,busy=false,run=0,spots=[],up=[1,0,1,1,0,1],raf={}
 function rouse(n,to=1){cancelAnimationFrame(raf[n]);const a=wake[n],t0=performance.now();return new Promise(r=>{const f=now=>{const q=Math.min(1,(now-t0)/650),e=1+2.2*Math.pow(q-1,3)+1.2*Math.pow(q-1,2);wake[n]=mix(a,to,e);if(q<1)raf[n]=requestAnimationFrame(f);else{wake[n]=to;r()}jumps()};raf[n]=requestAnimationFrame(f)})}
 const SKINP='M0 -33C4 -22 15 -15 14 -2C13 8 6 12 0 12C-6 12 -13 8 -14 -2C-14 -12 -4 -18 0 -33Z',BOWL='M-21 5C-17 21 -9 22 0 22C9 22 17 21 21 5C10 11 -10 11 -21 5Z'
@@ -124,16 +124,17 @@ mood('ok');pin();[...(MODE==='wake'?asleep:[]),...awake].forEach((h,i)=>setTimeo
 function torn(cx,cy,w,h,sd){const q=[],c=[[-w,-h],[w,-h],[w,h],[-w,h]];for(let s=0;s<4;s++)for(let k=0;k<8;k++){const t=k/8;q.push([cx+mix(c[s][0],c[(s+1)%4][0],t)+(rnd(sd+s*9+k)-.5)*6,cy+mix(c[s][1],c[(s+1)%4][1],t)+(rnd(sd+s*13+k+40)-.5)*6])}return P(q)+'Z'}
 const CARDS=[['lamp','diya','a little light','in the dark','#E4BC6C'],['bud','kamal',"a lotus that hasn't",'bloomed yet','#D0A3B5'],['pawn','goti','the oldest piece','in the game','#86ADA2']]
 const fade=(el,a,b,d,delay=0)=>el.animate([{opacity:a},{opacity:b}],{duration:d,delay,fill:'forwards'})
+const TEST=new URLSearchParams(location.search).get('test')
+function test(){const t={eat:[49,3],ladder:[7,3],end:[64,4]}[TEST];if(!t)return;pos=t[0];script=[t[1]];turn=5;pin();say('test: tap the shells')}
 function ending(){say('');const fall=Object.entries(S).reduce((t,[a,b])=>t+(a-b),0),climb=Object.entries(L).reduce((t,[a,b])=>t+(b-a),0)
 let who='';try{who=sessionStorage.getItem('name')||''}catch(e){}
 const END=['moksha.',`the snakes on this board drop you ${fall} squares`,`the ladders only lift you ${climb}`,'someone drew that on purpose, hundreds of years ago','and the snakes still look familiar','one more video. one more scroll. one more "later"','the ladders are still small and kind of boring','finishing the thing. being kind. sleeping on time','being good is harder. it always was',who?`but you're still climbing, ${who}`:"but you're still climbing"]
-const el=document.createElement('div');el.id='end';el.innerHTML='<svg><path fill="#2E211B"/></svg><div class="et"></div><div class="eh">tap to continue</div>';document.body.appendChild(el)
-const path=el.querySelector('path'),et=el.querySelector('.et'),eh=el.querySelector('.eh'),t0=performance.now(),D=2400
-const wave=now=>{const q=Math.min(1,(now-t0)/D),e=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2,w=innerWidth,h=innerHeight,lv=mix(h+60,-90,e),T=now/1000;let d=`M0 ${h}`
-for(let x=0;x<=w+20;x+=20)d+=`L${x} ${(lv+Math.sin(x/90+T*2.2)*16+Math.sin(x/37-T*3.1)*6).toFixed(1)}`
-path.setAttribute('d',d+`L${w} ${h}Z`);if(q<1)return requestAnimationFrame(wave);el.style.background='#2E211B';el.querySelector('svg').remove();next()};requestAnimationFrame(wave)
+const el=document.createElement('div');el.id='end';el.innerHTML='<svg><path fill="#55423A"/><path fill="#2E211B"/></svg><div class="et"></div><div class="eh">tap to continue</div>';document.body.appendChild(el)
+const[back,path]=el.querySelectorAll('path'),et=el.querySelector('.et'),eh=el.querySelector('.eh'),t0=performance.now(),D=2400
+const wave=now=>{const q=Math.min(1,(now-t0)/D),e=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2,w=innerWidth,h=innerHeight,lv=mix(h+60,-90,e),T=now/1000;const wv=(o,ph)=>{let d=`M0 ${h}`;for(let x=0;x<=w+20;x+=20)d+=`L${x} ${(lv+o+Math.sin(x/90+T*2.2+ph)*16+Math.sin(x/37-T*3.1+ph)*6).toFixed(1)}`;return d+`L${w} ${h}Z`}
+back.setAttribute('d',wv(-34,1.7));path.setAttribute('d',wv(0,0));if(q<1)return requestAnimationFrame(wave);el.style.background='#2E211B';el.querySelector('svg').remove();next()};requestAnimationFrame(wave)
 let i=-1,ready=false
-function next(){if(i>=END.length-1)return;i++;ready=false;eh.classList.remove('on');et.innerHTML=END[i].split(' ').map(w=>`<span>${w}</span>`).join(' ')
+async function next(){if(i>=END.length-1)return;i++;ready=false;eh.classList.remove('on');if(et.children.length)await et.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-14px)'}],{duration:260,easing:'ease-in',fill:'forwards'}).finished;et.getAnimations().forEach(a=>a.cancel());et.innerHTML=END[i].split(' ').map(w=>`<span>${w}</span>`).join(' ')
 const ws=[...et.children];ws.forEach((s,k)=>s.animate([{opacity:0,transform:'scale(1.35)'},{opacity:1,transform:'none'}],{duration:450,delay:k*130,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}))
 setTimeout(()=>{ready=true;if(i<END.length-1)eh.classList.add('on');else{eh.innerHTML='<a href="credits.html">credits</a>';eh.classList.add('on')}},ws.length*130+500)}
 el.addEventListener('click',e=>{if(!e.target.closest('a')&&ready)next()});addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&ready)next()})}
@@ -162,7 +163,7 @@ await tween(720,q=>{const e=q*q*(3-2*q),sc=mix(S0,1,e),st=Math.max(0,1-q*2);pin(
 puff(ex,ey);await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(ex,ey,1+.18*c,1-.15*c)});pin()
 for(const[id,d]of[['mat',0],['sh',100],['lad',250],['snk',450]])setTimeout(()=>tween(450,q=>{$(id).style.opacity=q}),d)
 await wait(950);P.innerHTML='';P.classList.remove('done')
-say({lamp:"you're a little light. reach 68",bud:"you're a little bud. reach 68 to bloom",pawn:"you're the oldest piece. reach 68"}[k]);busy=false;setTimeout(()=>{if(pos===1&&!busy&&!turn)say('tap the shells to throw')},2600)}
+say({lamp:"you're a little light. reach 68",bud:"you're a little bud. reach 68 to bloom",pawn:"you're the oldest piece. reach 68"}[k]);busy=false;if(TEST)return test();setTimeout(()=>{if(pos===1&&!busy&&!turn)say('tap the shells to throw')},2600)}
 let KIND='lamp'  ,MOOD='ok'
 const out=d=>`<path d="${d}" fill="#FFF8EA" stroke="#FFF8EA" stroke-width="7" stroke-linejoin="round"/>`
 const eyes=m=>m==='happy'?'<path d="M-7.5 0Q-5 -4 -2.5 0M2.5 0Q5 -4 7.5 0" fill="none" stroke="#2E211B" stroke-width="1.9" stroke-linecap="round"/>':`<g class="eyes"><circle cx="-5" cy="-1" r="${m==='scared'?3:2.4}" fill="#2E211B"/><circle cx="5" cy="-1" r="${m==='scared'?3:2.4}" fill="#2E211B"/></g>`
