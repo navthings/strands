@@ -90,7 +90,7 @@ function draw(c,h){if(h!==c.h){c.el.innerHTML=h;c.h=h}}
 // only redraw what changed, so sleeping snakes keep breathing
 const LIPB='M-22 -6C-20 12 -10 18 0 18C10 18 20 12 22 -6C12 0 -12 0 -22 -6Z'
 function lip(){for(const n of heads){const j=jaw[n]||0;if(j<=.02)continue;const[hx,hy]=spine(n,wake[n])[0],[c1,c2]=SKIN[heads.indexOf(n)%5]
-return `<g transform="translate(${hx} ${hy-4}) scale(${j*1.2})">${out(LIPB)}<path d="${LIPB}" fill="${c1}"/><path d="M-15 12Q0 19 15 12" fill="none" stroke="${c2}" stroke-width="2.6" stroke-dasharray="0.1 5.4" stroke-linecap="round"/><circle cx="-7" cy="5" r="3.6" fill="#FFF8EA"/><circle cx="7" cy="5" r="3.6" fill="#FFF8EA"/><circle cx="-6.4" cy="4" r="1.8" fill="${B}"/><circle cx="7.6" cy="4" r="1.8" fill="${B}"/></g>`}return ''}
+return `<g transform="translate(${hx} ${hy-4}) scale(${j*1.2})">${out(LIPB)}<path d="${LIPB}" fill="${c1}"/><path d="M-15 12.5Q0 19 15 12.5" fill="none" stroke="#FFD467" stroke-width="2.8" stroke-dasharray="0.1 5.4" stroke-linecap="round"/></g>`}return ''}
 function jumps(){$('lip').innerHTML=lip();for(const n of feet)draw(slot('l'+n,$('lad')),ladder(n))
 const hs=order(heads);for(const n of hs)draw(slot('s'+n,n===EAT?$('top'):$('snk')),snake(n,heads.indexOf(n)))
 const k=hs.join()+EAT;if(k!==jumps.k){jumps.k=k;const sk=$('snk');let i=0;for(const n of hs){if(n===EAT)continue;const el=CACHE['s'+n].el;if(sk.children[i]!==el)sk.insertBefore(el,sk.children[i]||null);i++}}}
