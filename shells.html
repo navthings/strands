@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#F5F0E3">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>moksha patam</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jua@5/index.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #F5F0E3; overflow: hidden; }
+  body { font-family: 'Jua', ui-sans-serif, system-ui, sans-serif; color: #2E211B; -webkit-user-select: none; user-select: none; }
+  .dots { position: fixed; inset: 0; pointer-events: none; background-image: radial-gradient(circle, #E6DDC9 0.9px, transparent 1.3px); background-size: 19px 19px; background-position: center; }
+  .layer { position: fixed; inset: 0; }
+  svg.paper { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .tip { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; background: #2E211B; color: #EAE0C7; font-size: 14px; padding: 6px 12px 4px; border-radius: 10px; white-space: nowrap; translate: -50% calc(-100% - 10px); opacity: 0; transition: opacity 0.15s; }
+  .tip.on { opacity: 1; }
+  #dialog { position: fixed; left: 0; right: 0; bottom: 28px; height: 540px; z-index: 40; pointer-events: none; }
+  #dialog .dlg-scene { pointer-events: auto; }
+  .foot { position: fixed; left: 0; right: 0; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 14px; font-size: 13px; z-index: 41; }
+  .foot a { color: #b0a282; text-decoration: none; }
+  .foot a:hover { color: #C06225; }
+  @view-transition { navigation: auto; }
+</style>
+</head>
+<body>
+<div class="dots"></div>
+<div class="layer" id="layer">
+  <svg class="paper" id="paper"><g id="grid"></g><g id="doodles"></g><g id="marker" style="opacity: 0; transition: opacity 0.35s"></g></svg>
+  <div class="tip" id="tip"></div>
+</div>
+<div id="dialog"></div>
+<footer class="foot"><a href="index.html">intro</a><a href="credits.html">credits</a></footer>
+
+<script type="module">
+import { mountDialog } from './dialog.js?v=16'
+import { spring } from './dialog.js?v=16'
+
+const COLS = 9, ROWS = 8, LAST = COLS * ROWS, GOAL = 68, DOT = 19
+
+// the 72 squares (traditional board)
+const NAMES = [
+  'birth', 'illusion', 'anger', 'greed', 'earth plane', 'delusion', 'vanity', 'avarice', 'desire',
+  'purification', 'gandharvas', 'envy', 'emptiness', 'astral plane', 'fantasy', 'jealousy', 'compassion', 'joy',
+  'karma', 'charity', 'atonement', 'dharma', 'heaven', 'bad company', 'good company', 'sorrow', 'selfless service',
+  'true dharma', 'adharma', 'good tendencies', 'holiness', 'balance', 'fragrance', 'taste', 'purgatory', 'clarity',
+  'wisdom', 'prana', 'apana', 'vyana', 'human plane', 'agni', 'human birth', 'ignorance', 'knowledge',
+  'discernment', 'saraswati', 'yamuna', 'ganga', 'austerity', 'earth', 'violence', 'water', 'devotion',
+  'ego', 'om', 'air', 'fire', 'truth', 'good intellect', 'bad intellect', 'happiness', 'darkness',
+  'nature', 'inner space', 'bliss', 'cosmic good', 'moksha', 'brahma', 'sattva', 'rajas', 'tamas',
+]
+
+// ladders (virtues) + snakes (vices): from: to
+const LADDERS = { 10: 23, 17: 69, 20: 32, 22: 60, 27: 41, 28: 50, 37: 66, 45: 67, 46: 62, 54: 68 }
+const SNAKES = { 12: 8, 16: 4, 24: 7, 29: 6, 44: 9, 52: 35, 55: 3, 61: 13, 63: 2, 72: 51 }
+
+// rig: first game always goes 1 → 7 → ladder → ladder → snake → ladder → moksha
+const RIG = [6, 3, 5, 2, 2, 2]
+let script = [...RIG]
+
+const SETTINGS = { bubbleColor: '#2E211B', choiceColor: '#3E2E26', textColor: '#EAE0C7', accent: '#C06225', highlight: '#55423A', hintColor: '#b0a282', askAudio: false, soundOn: true, volume: 0.7,
+  sounds: { next: 'sfx/ui/next.mp3', choose: 'sfx/ui/choose.mp3', appear: 'sfx/ui/appear.mp3', hover: 'sfx/ui/hover.mp3' } }
+
+const layer = document.getElementById('layer')
+const paper = document.getElementById('paper')
+const doodleG = document.getElementById('doodles')
+const marker = document.getElementById('marker')
+const tip = document.getElementById('tip')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const NS = 'http://www.w3.org/2000/svg'
+const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e }
+
+const gridG = document.getElementById('grid')
+
+// layout
+let C = 60, X0 = 0, Y0 = 0
+const centre = (n) => {
+  const r = Math.floor((n - 1) / COLS), i = (n - 1) % COLS
+  const col = r % 2 === 0 ? i : COLS - 1 - i
+  return [X0 + (col + 0.5) * C, Y0 + (ROWS - 1 - r + 0.5) * C]
+}
+
+function layout() {
+  const roomH = innerHeight - 300, roomW = innerWidth - 40
+  C = Math.floor(Math.min(roomW / COLS, roomH / ROWS, 76))
+  X0 = Math.round((innerWidth - COLS * C) / 2)
+  Y0 = Math.round(Math.max(24, (innerHeight - 260 - ROWS * C) / 2))
+  paper.setAttribute('width', innerWidth); paper.setAttribute('height', innerHeight)
+  drawBoard(); drawJumps(); drawMarker()
+}
+
+// squares + numbers
+const tiles = []
+function drawBoard() {
+  gridG.replaceChildren()
+  const pad = Math.max(8, C * 0.14)
+  gridG.appendChild(el('rect', { x: X0 - pad, y: Y0 - pad, width: COLS * C + pad * 2, height: ROWS * C + pad * 2, rx: pad * 1.6, fill: '#2E211B' }))
+  for (let n = 1; n <= LAST; n++) {
+    const [x, y] = centre(n)
+    const r = Math.floor((n - 1) / COLS), col = Math.round((x - X0) / C - 0.5)
+    const fill = n === GOAL ? '#C06225' : (r + col) % 2 ? '#EADCC0' : '#F6EEDD'
+    const g = el('g', {})
+    g.appendChild(el('rect', { x: x - C / 2 + 1, y: y - C / 2 + 1, width: C - 2, height: C - 2, rx: C * 0.12, fill }))
+    const t = el('text', { x: x - C / 2 + C * 0.1, y: y - C / 2 + C * 0.26, 'font-family': 'Jua, sans-serif', 'font-size': C * 0.2, fill: n === GOAL ? '#F6EEDD' : '#9A8668' })
+    t.textContent = n
+    g.appendChild(t)
+    if (n === GOAL) {
+      const m = el('text', { x, y: y + C * 0.2, 'text-anchor': 'middle', 'font-family': 'Jua, sans-serif', 'font-size': C * 0.19, fill: '#F6EEDD' })
+      m.textContent = 'moksha'
+      g.appendChild(m)
+    }
+    gridG.appendChild(g)
+    tiles[n] = g
+  }
+}
+
+// ladders + snakes
+function ladder(a, b) {
+  const [x1, y1] = centre(a), [x2, y2] = centre(b)
+  const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len
+  const h = C * 0.14, px = -uy * h, py = ux * h, w = Math.max(2.5, C * 0.05)
+  const g = el('g', { stroke: '#8A5A36', 'stroke-linecap': 'round' })
+  g.appendChild(el('line', { x1: x1 + px, y1: y1 + py, x2: x2 + px, y2: y2 + py, 'stroke-width': w }))
+  g.appendChild(el('line', { x1: x1 - px, y1: y1 - py, x2: x2 - px, y2: y2 - py, 'stroke-width': w }))
+  const steps = Math.max(2, Math.round(len / (C * 0.32)))
+  for (let k = 1; k < steps; k++) {
+    const t = k / steps, cx = x1 + (x2 - x1) * t, cy = y1 + (y2 - y1) * t
+    g.appendChild(el('line', { x1: cx + px, y1: cy + py, x2: cx - px, y2: cy - py, 'stroke-width': w * 0.8 }))
+  }
+  return g
+}
+
+function snake(a, b) {
+  const [x1, y1] = centre(a), [x2, y2] = centre(b)
+  const len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len, ny = (x2 - x1) / len
+  const bend = Math.min(len * 0.22, C) * (a % 2 ? 1 : -1)
+  const c1 = [x1 + (x2 - x1) * 0.33 + nx * bend, y1 + (y2 - y1) * 0.33 + ny * bend]
+  const c2 = [x1 + (x2 - x1) * 0.66 - nx * bend, y1 + (y2 - y1) * 0.66 - ny * bend]
+  const g = el('g', {})
+  g.appendChild(el('path', { d: `M${x1} ${y1} C${c1} ${c2} ${x2} ${y2}`, fill: 'none', stroke: '#3F8F5A', 'stroke-width': C * 0.13, 'stroke-linecap': 'round' }))
+  g.appendChild(el('circle', { cx: x1, cy: y1, r: C * 0.12, fill: '#3F8F5A' }))
+  return g
+}
+
+function drawJumps() {
+  doodleG.replaceChildren()
+  for (const [a, b] of Object.entries(LADDERS)) doodleG.appendChild(ladder(+a, b))
+  for (const [a, b] of Object.entries(SNAKES)) doodleG.appendChild(snake(+a, b))
+}
+
+// counter
+function drawMarker() {
+  marker.replaceChildren()
+  marker.appendChild(el('circle', { cx: 0, cy: 3, r: C * 0.22, fill: 'rgba(0, 0, 0, 0.25)' }))
+  marker.appendChild(el('circle', { cx: 0, cy: 0, r: C * 0.22, fill: '#D6452F', stroke: '#fff', 'stroke-width': Math.max(2.5, C * 0.05) }))
+  Object.assign(marker.style, { transformBox: 'fill-box', transformOrigin: 'center' })
+}
+
+// hover: square names
+function cellAt(x, y) {
+  const c = Math.floor((x - X0) / C), rr = Math.floor((y - Y0) / C)
+  if (c < 0 || c >= COLS || rr < 0 || rr >= ROWS) return 0
+  const r = ROWS - 1 - rr
+  return r * COLS + (r % 2 === 0 ? c : COLS - 1 - c) + 1
+}
+layer.addEventListener('pointermove', (e) => {
+  const n = cellAt(e.clientX, e.clientY)
+  if (!n || !ready) return tip.classList.remove('on')
+  const [x, y] = centre(n)
+  tip.textContent = `${n} · ${NAMES[n - 1]}` + (LADDERS[n] ? ` · up to ${LADDERS[n]}` : SNAKES[n] ? ` · down to ${SNAKES[n]}` : '')
+  tip.style.left = `${x}px`; tip.style.top = `${y - C / 2}px`
+  tip.classList.add('on')
+})
+layer.addEventListener('pointerleave', () => tip.classList.remove('on'))
+
+// sound
+const audio = new (window.AudioContext || window.webkitAudioContext)()
+const buffers = {}
+for (const [k, url] of Object.entries({ pop: 'sfx/ui/pop.mp3', found: 'sfx/ui/found.mp3?v=3', tile: 'sfx/ui/tile.mp3' })) {
+  fetch(url).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).then((b) => { buffers[k] = b }).catch((e) => console.warn('sound', e))
+}
+function sfx(kind, rate = 1, gain = 0.6) {
+  if (!buffers[kind] || audio.state !== 'running') return
+  const src = audio.createBufferSource(), g = audio.createGain()
+  src.buffer = buffers[kind]; src.playbackRate.value = rate; g.gain.value = gain
+  src.connect(g).connect(audio.destination); src.start()
+}
+addEventListener('pointerdown', () => audio.resume())
+addEventListener('keydown', () => audio.resume())
+
+// dialog: a fresh box per beat
+function say(lines, onEnd, onLine) {
+  const box = document.createElement('div')
+  box.id = 'dialog'
+  document.getElementById('dialog').replaceWith(box)
+  mountDialog(box, lines, { ...SETTINGS, onEnd, onLine })
+}
+const ROLL = { 'roll the dice': 'end' }
+
+// marker
+const at = (n) => { const [x, y] = centre(n); return `translate(${x}px, ${y}px)` }
+let pos = 1, rolls = 0, ready = false
+const put = () => { marker.getAnimations().forEach((a) => a.cancel()); marker.style.transform = at(pos) }
+
+async function hop(to, k) {
+  const a = at(pos), b = at(to)
+  await marker.animate([{ transform: `${a} scale(1)` }, { transform: `${a} scale(0.8)`, offset: 0.3 }, { transform: `${b} scale(0.8)`, offset: 0.6 }, { transform: `${b} scale(1.06)`, offset: 0.85 }, { transform: `${b} scale(1)` }], { duration: 260, easing: 'ease-in-out', fill: 'forwards' }).finished
+  pos = to
+  sfx('pop', 0.9 + k * 0.07)
+}
+
+async function glide(to) {
+  await marker.animate([{ transform: at(pos) }, { transform: at(to) }], { ...spring(110, 18), fill: 'forwards' }).finished
+  pos = to
+}
+
+// one turn
+async function turn() {
+  const n = script.length ? script.shift() : Math.ceil(Math.random() * 6)
+  rolls++
+  say([`you rolled a [wobble]${n}[/wobble]`])
+  await sleep(900)
+  if (pos + n > LAST) {
+    say([{ text: `too far! you need ${LAST - pos} or less`, choices: ROLL }], turn)
+    return
+  }
+  for (let k = 1; k <= n; k++) await hop(pos + 1, k)
+  await sleep(250)
+  const here = pos
+  if (LADDERS[here]) {
+    say([`[wobble]${NAMES[here - 1]}[/wobble]!\na ladder`])
+    await sleep(1100)
+    await glide(LADDERS[here])
+    sfx('tile', 1.3, 0.5)
+  } else if (SNAKES[here]) {
+    say([`[shake]${NAMES[here - 1]}[/shake]...\na snake`])
+    await sleep(1100)
+    await glide(SNAKES[here])
+    sfx('tile', 0.7, 0.5)
+  }
+  if (pos === GOAL) return win()
+  const where = `${pos} · ${NAMES[pos - 1]}`
+  const what = LADDERS[here] ? `climbed up to\n${where}` : SNAKES[here] ? `slid down to\n${where}` : where
+  say([{ text: what, choices: ROLL }], turn)
+}
+
+// payoff
+function win() {
+  sfx('found')
+  const fall = Object.entries(SNAKES).reduce((s, [a, b]) => s + (a - b), 0)
+  const climb = Object.entries(LADDERS).reduce((s, [a, b]) => s + (b - a), 0)
+  let choice = 'again'
+  say([
+    '[wobble]moksha![/wobble]',
+    `you made it in ${rolls} rolls`,
+    "but here's the thing",
+    `the snakes on this board\nfall [shake]${fall}[/shake] squares in total`,
+    `the ladders only climb [wobble]${climb}[/wobble]`,
+    'and the longest snakes\nwait right near the top',
+    { text: 'because being good is harder.', slow: true },
+    { text: 'wanna try with real dice?', choices: { 'play again': 'again', 'back to the start': 'home' } },
+    { id: 'again', text: 'no help this time. good luck', end: true },
+    { id: 'home', text: 'see you :)', end: true },
+  ], () => {
+    if (choice === 'home') return setTimeout(() => { location.href = 'index.html' }, 300)
+    pos = 1; rolls = 0; script = []
+    glideHome()
+  }, (line) => { if (line.id) choice = line.id })
+}
+
+async function glideHome() {
+  await marker.animate([{ transform: marker.style.transform || at(pos) }, { transform: at(1) }], { ...spring(110, 18), fill: 'forwards' }).finished
+  put()
+  say([{ text: 'back to birth', choices: ROLL }], turn)
+}
+
+// start: the grid swells out of the paper, then the rules
+document.fonts.ready.then(async () => {
+  layout()
+  const pop = spring(420, 22)
+  for (let n = 1; n <= LAST; n++) {
+    Object.assign(tiles[n].style, { transformBox: 'fill-box', transformOrigin: 'center' })
+    tiles[n].animate([{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }], { ...pop, delay: n * 14, fill: 'backwards' })
+  }
+  doodleG.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: LAST * 14 + 200, fill: 'backwards' })
+  await sleep(LAST * 14 + 500)
+  put()
+  marker.style.opacity = 1
+  ready = true
+  say([
+    'this is the old board',
+    "you're the dot on [wobble]1[/wobble], birth.\nyou zigzag your way up",
+    'land on a ladder\nand you climb up',
+    'land on a snake\nand you slide down',
+    'reach [wobble]68[/wobble] for moksha',
+    { text: 'ready?', choices: ROLL },
+  ], turn)
+})
+
+addEventListener('resize', () => { layout(); put() })
+</script>
+</body>
+</html>

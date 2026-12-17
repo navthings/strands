@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#F5F0E3">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>board</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jua@5/index.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #F5F0E3; }
+  body { font-family: 'Jua', ui-sans-serif, system-ui, sans-serif; color: #2E211B; display: grid; place-items: center; padding: 16px 16px 48px; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+  .dots { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, #E6DDC9 0.9px, transparent 1.3px); background-size: 19px 19px; background-position: center; }
+  .frame { background: #2E211B; padding: 10px; border-radius: 26px; rotate: -0.6deg; }
+  .board { --size: min(88vw, 78vh, 560px); width: var(--size); height: var(--size); display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); gap: 3px; border-radius: 18px; overflow: hidden; }
+  .cell { position: relative; background: #F5F0E3; display: grid; place-items: center; }
+  .cell.alt { background: #EAE0C7; }
+  .cell b { position: absolute; left: 7%; top: 5%; font-weight: normal; font-size: calc(var(--size) / 34); color: #b0a282; }
+  .cell.moksha { background: #C06225; color: #F5F0E3; }
+  .cell.moksha b { color: #F5F0E3; opacity: 0.7; }
+  .cell.moksha span { font-size: calc(var(--size) / 30); }
+  .foot { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 14px; font-size: 13px; }
+  .foot a { color: #b0a282; text-decoration: none; }
+  .foot a:hover { color: #C06225; }
+</style>
+</head>
+<body>
+<div class="dots"></div>
+<div class="frame"><div class="board" id="board"></div></div>
+<footer class="foot"><a href="index.html">intro</a><a href="credits.html">credits</a></footer>
+
+<script>
+const SIZE = 8
+const LAST = SIZE * SIZE
+
+// snakes + ladders: from: to
+const JUMPS = {}
+
+// square number -> row/col (row 0 = bottom, snaking)
+function place(n) {
+  const r = Math.floor((n - 1) / SIZE)
+  const i = (n - 1) % SIZE
+  return { row: r, col: r % 2 === 0 ? i : SIZE - 1 - i }
+}
+
+// build
+const board = document.getElementById('board')
+const cells = []
+for (let row = SIZE - 1; row >= 0; row--) {
+  for (let col = 0; col < SIZE; col++) {
+    const n = row % 2 === 0 ? row * SIZE + col + 1 : row * SIZE + (SIZE - col)
+    const cell = document.createElement('div')
+    cell.className = (row + col) % 2 ? 'cell alt' : 'cell'
+    cell.innerHTML = `<b>${n}</b>`
+    if (n === LAST) { cell.classList.add('moksha'); cell.innerHTML += '<span>moksha</span>' }
+    board.appendChild(cell)
+    cells[n] = cell
+  }
+}
+</script>
+</body>
+</html>

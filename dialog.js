@@ -18,8 +18,6 @@ const CSS = `
 .dlg-text { width: calc(var(--u) * 688); font-size: calc(var(--u) * 40); line-height: 1.3; color: var(--dlg-text, #fff); text-align: center; text-wrap: balance; word-break: break-word; }
 .dlg-text p { margin: 0; }
 .dlg-word { display: inline-block; transform-origin: 50% 60%; }
-.dlg-cell { grid-column: 1; grid-row: 1; transform-origin: 50% 60%; }
-.dlg-ghost { opacity: 0; }
 .dlg-arrow { position: absolute; right: calc(var(--u) * 50); bottom: calc(var(--u) * 29.6); width: calc(var(--u) * 23); height: calc(var(--u) * 32.45); display: none; align-items: center; justify-content: center; }
 .dlg-arrow path { fill: var(--dlg-accent, #fff); }
 .dlg-arrow svg { flex: none; overflow: visible; width: calc(var(--u) * 31.93); height: calc(var(--u) * 22.25); transform: rotate(-88.64deg); animation: dlg-nudge 0.8s ease-in-out 0.3s infinite; }
@@ -28,12 +26,15 @@ const CSS = `
 .dlg-card { display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; width: max-content; min-width: calc(var(--u) * 285); max-width: calc(var(--u) * 600); border-radius: calc(var(--u) * 16); transform-origin: 0% 100%; }
 .dlg-choice { appearance: none; border: 0; margin: 0; background: none; font: inherit; cursor: pointer; position: relative; display: flex; width: 100%; align-items: center; text-align: left; padding: calc(var(--u) * 15) calc(var(--u) * 33); font-size: calc(var(--u) * 28); line-height: 1.2; color: var(--dlg-text, #fff); outline: none; word-break: break-word; border-bottom: max(1px, calc(var(--u) * 1)) dashed color-mix(in srgb, var(--dlg-text, #fff) 50%, transparent); }
 .dlg-choice:last-child { border-bottom: none; }
-.dlg-hl { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(to right, color-mix(in srgb, var(--dlg-hl, #fff) 30%, transparent), transparent); transition: opacity 0.18s ease-out; }
+.dlg-hl { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: var(--dlg-hl, #000); transition: opacity 0.18s ease-out; }
 .dlg-label { position: relative; transform: translateX(calc(var(--u) * var(--nudge, 0))); }
 .dlg-hint { position: absolute; right: calc(var(--u) * 60); bottom: calc(100% + var(--u) * 18); font-size: 15px; color: var(--dlg-hint, rgba(0, 0, 0, 0.4)); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
 .dlg-hint.on { opacity: 1; }
 .dlg.is-compact .dlg-hint { right: 8px; bottom: calc(100% + 10px); font-size: 13px; }
-.dlg-replay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #afafaf; font-size: 18px; }
+.dlg-ask { flex-direction: row; align-items: center; gap: calc(var(--u) * 12); padding: calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 28); }
+.dlg-field { appearance: none; border: 0; outline: 0; background: none; margin: 0; padding: 0; width: calc(var(--u) * 300); font: inherit; font-size: max(16px, calc(var(--u) * 28)); color: var(--dlg-text, #fff); caret-color: var(--dlg-accent, #fff); user-select: text; -webkit-user-select: text; }
+.dlg-field::placeholder { color: color-mix(in srgb, var(--dlg-text, #fff) 45%, transparent); }
+.dlg-go { appearance: none; border: 0; margin: 0; cursor: pointer; font: inherit; font-size: max(15px, calc(var(--u) * 24)); padding: calc(var(--u) * 8) calc(var(--u) * 20); border-radius: calc(var(--u) * 10); background: var(--dlg-accent, #f9af3f); color: var(--dlg-text, #fff); }
 
 .dlg-fx-wobble, .dlg-fx-shake { display: inline-block; will-change: transform; }
 @keyframes dlg-wobble { 0%, 100% { transform: translateY(0.07em) rotate(-4deg); } 50% { transform: translateY(-0.07em) rotate(4deg); } }
@@ -49,8 +50,12 @@ const CSS = `
 .dlg-fx-arrow { display: inline-block; margin: 0 0.12em; color: transparent; background: var(--dlg-accent, #f9af3f); -webkit-mask: var(--dlg-arrow) center / 1em no-repeat; mask: var(--dlg-arrow) center / 1em no-repeat; animation: dlg-arrow 1s ease-in-out infinite; }
 .dlg { --dlg-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12h15M12.5 5.5 19 12l-6.5 6.5'/%3E%3C/svg%3E"); }
 @keyframes dlg-arrow { 50% { transform: translateX(0.14em); } }
-.dlg-fx-underline { text-decoration: underline; text-decoration-color: var(--dlg-hl, currentColor); text-decoration-thickness: 0.08em; text-underline-offset: 0.15em; }
-.dlg-fx-count { font-variant-numeric: tabular-nums; }
+.dlg-img { display: inline-block; height: 1em; width: auto; vertical-align: -0.14em; margin: 0 0.06em; }
+.dlg-icon { display: inline-block; vertical-align: -0.08em; margin: 0 0.1em 0 0; }
+.dlg-icon > i { display: block; width: 0.85em; height: 0.85em; background: var(--dlg-icon, currentColor); -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat; }
+.dlg-fx-good { color: var(--dlg-good, #9CB9B7); }
+.dlg-fx-bad { color: var(--dlg-bad, #C06225); }
+.dlg-fx-underline { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 0.08em; text-underline-offset: 0.15em; }
 
 .dlg.is-compact .dlg-scene { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; height: auto; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .dlg.is-compact .dlg-choices { position: relative; right: auto; bottom: auto; order: -1; align-self: flex-end; max-width: 100%; --u: 0.64px; }
@@ -77,7 +82,6 @@ const TEMPLATE = `
   <div class="dlg-choices"></div>
   <div class="dlg-hint"></div>
 </div>
-<div class="dlg-replay"></div>
 `
 
 function injectStyles() {
@@ -105,37 +109,35 @@ function fontReady() {
 
 // lines
 const END = null
+const target = (go) => (go === 'end' ? END : go)
+
 function toNodes(lines) {
-  const items = lines.map((line, i) => {
-    const l = typeof line === 'string' ? { text: line } : line
-    return { ...l, id: l.id ?? `line-${i}` }
-  })
-  const target = (go) => (go === 'end' ? END : go)
-  return items.map((l, i) => ({
-    id: l.id,
+  const list = lines.map((l, i) => ({ id: `line-${i}`, ...(typeof l === 'string' ? { text: l } : l) }))
+  return list.map((l, i) => ({
+    ...l,
     text: l.text ?? '',
-    next: l.end ? END : l.next !== undefined ? target(l.next) : items[i + 1]?.id ?? END,
+    next: l.end ? END : l.next !== undefined ? target(l.next) : list[i + 1]?.id ?? END,
     choices: l.choices && Object.entries(l.choices).map(([label, go]) => ({ label, next: target(go) })),
   }))
 }
 
 // effects
-const FX = { wobble: 'dlg-fx-wobble', shake: 'dlg-fx-shake', count: 'dlg-fx-count', arrow: 'dlg-fx-arrow', underline: 'dlg-fx-underline' }
-const TAG = /\[(\/?)([a-z]+)\]/gi
+const FX = ['wobble', 'shake', 'arrow', 'underline', 'good', 'bad']
+// [img]path[/img] = image as-is, [icon]path[/icon] = image tinted to the text colour
+const TAG = /\[(img|icon)\](.*?)\[\/(?:img|icon)\]|\[(\/?)([a-z]+)\]/gi
 
 function parseEffects(line) {
   const runs = []
   const active = []
   let last = 0
   for (const match of line.matchAll(TAG)) {
-    const [raw, closing, name] = match
-    if (!(name in FX)) continue
+    const [raw, kind, src, closing, name] = match
+    if (!kind && !FX.includes(name)) continue
     if (match.index > last) runs.push({ text: line.slice(last, match.index), effects: [...active] })
     last = match.index + raw.length
-    if (closing) {
-      const i = active.lastIndexOf(name)
-      if (i >= 0) active.splice(i, 1)
-    } else active.push(name)
+    if (kind) { runs.push({ [kind.toLowerCase()]: src.trim(), effects: [...active] }); continue }
+    if (closing) active.splice(active.lastIndexOf(name), 1)
+    else active.push(name)
   }
   if (last < line.length) runs.push({ text: line.slice(last), effects: [...active] })
   return runs
@@ -145,38 +147,37 @@ function splitWords(runs) {
   const words = []
   let current = null
   for (const run of runs) {
+    if (run.img || run.icon) {
+      if (!current) { current = []; words.push(current) }
+      current.push({ img: run.img, icon: run.icon, effects: run.effects })
+      continue
+    }
     for (const char of run.text) {
       if (/\s/.test(char)) { current = null; continue }
-      if (!current) { current = { chars: [] }; words.push(current) }
-      current.chars.push({ char, effects: run.effects })
+      if (!current) { current = []; words.push(current) }
+      current.push({ char, effects: run.effects })
     }
   }
   return words
 }
 
-function parseCount(text) {
-  const m = /^(\D*?)(\d+(?:\.(\d+))?)(.*)$/.exec(text)
-  if (!m) return null
-  const [, prefix, number, fraction = '', suffix] = m
-  return { prefix, value: Number(number), decimals: fraction.length, suffix }
+const wordText = (w) => w.map((c) => c.char ?? '').join('')
+
+function pauseAfter(w) {
+  const t = wordText(w).replace(/["')\]»]+$/, '')
+  if (!/[\p{L}\p{N}]/u.test(t)) return w.some((c) => c.img || c.icon) ? 0 : -0.08
+  if (/(\.{3}|…|[.!?])$/.test(t)) return 0.38
+  if (/[,;:]$/.test(t)) return 0.18
+  return 0
 }
 
-function segment(word) {
-  const out = []
-  word.chars.forEach((c, index) => {
-    const last = out[out.length - 1]
-    if (!c.effects.includes('count')) out.push({ kind: 'char', char: c.char, effects: c.effects, index })
-    else if (last?.kind === 'count' && last.effects.join() === c.effects.join()) last.text += c.char
-    else out.push({ kind: 'count', text: c.char, effects: c.effects, index })
-  })
-  return out
-}
-
-const DURATION = 0.4
 const STAGGER = 0.12
-const COUNT_DURATION = 0.9
+const DURATION = 0.4
 const GLOW_ON = '0 0 0.18em rgba(255, 255, 255, 0.55)'
 const GLOW_OFF = '0 0 0em rgba(255, 255, 255, 0)'
+const PIC_GLOW_ON = 'drop-shadow(0 0 0.18em rgba(255, 255, 255, 0.55))'
+const PIC_GLOW_OFF = 'drop-shadow(0 0 0em rgba(255, 255, 255, 0))'
+
 // springs
 const LINEAR_OK = globalThis.CSS?.supports?.('animation-timing-function', 'linear(0, 1)')
 const springs = new Map()
@@ -201,21 +202,9 @@ export function spring(stiffness, damping, mass = 1) {
   return out
 }
 
-const wordText = (w) => w.chars.map((c) => c.char).join('')
-const isBurst = (w) => !/[\p{L}\p{N}]/u.test(wordText(w))
-const hasCount = (w) => w.chars.some((c) => c.effects.includes('count'))
-const plain = (w) => w.chars.every((c) => c.effects.length === 0)
-
-function pauseAfter(w) {
-  const t = wordText(w).replace(/["')\]»]+$/, '')
-  if (/(\.{3}|…|[.!?])$/.test(t)) return 0.38
-  if (/[,;:]$/.test(t)) return 0.18
-  return 0
-}
-const stepAfter = (w) => (isBurst(w) ? 0.04 : STAGGER + pauseAfter(w))
-
 // wobble
 const W = 1200, H = 295, PAD = 30, SEED = 7, WOBBLE = 19, SMOOTH = 6, CORNER = 45
+export const WOBBLE_PAD = PAD
 const rand = (i) => { const x = Math.sin(SEED * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x) }
 
 function basePoint(t, r, w, h) {
@@ -255,7 +244,7 @@ function noise(t, time) {
   return v / total
 }
 
-function buildWobblePath(time, w = W - 2 * PAD, h = H - 2 * PAD) {
+export function buildWobblePath(time, w = W - 2 * PAD, h = H - 2 * PAD) {
   const n = 12 + SMOOTH * 4
   const cx = PAD + w / 2, cy = PAD + h / 2
   const pts = []
@@ -283,21 +272,20 @@ const buffers = new Map()
 
 function unlockAudio() {
   const Ctx = window.AudioContext || window.webkitAudioContext
-  if (!Ctx) return null
+  if (!Ctx) return
   audio ??= new Ctx()
   if (audio.state === 'suspended') audio.resume()
-  return audio
 }
 
 async function loadSound(url) {
-  if (!url || buffers.has(url) || !audio) return
+  if (!url || buffers.has(url)) return
   buffers.set(url, null)
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(`http ${res.status}`)
     buffers.set(url, await audio.decodeAudioData(await res.arrayBuffer()))
   } catch (err) {
-    console.warn(`dialog: couldn't load ${url}, using the built-in blip`, err)
+    console.warn(`dialog: couldn't load ${url}`, err)
   }
 }
 
@@ -309,21 +297,6 @@ function playBuffer(buffer, rate, vol) {
   gain.gain.value = vol
   src.connect(gain).connect(audio.destination)
   src.start()
-}
-
-function blip(freq, len, vol) {
-  const t = audio.currentTime
-  const osc = audio.createOscillator()
-  const gain = audio.createGain()
-  osc.type = 'triangle'
-  osc.frequency.setValueAtTime(freq, t)
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.85, t + len)
-  gain.gain.setValueAtTime(0, t)
-  gain.gain.linearRampToValueAtTime(vol, t + 0.006)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  osc.connect(gain).connect(audio.destination)
-  osc.start(t)
-  osc.stop(t + len + 0.02)
 }
 
 const make = (tag, cls, parent) => {
@@ -340,16 +313,17 @@ export function mountDialog(container, lines, settings = {}) {
     textColor = '#fff',
     accent = '#f9af3f',
     highlight = '#fff',
-    speed = 1,
-    loop = true,
-    replayText = 'click to play again',
-    sound = true,
-    askAudio = true,
+    good = '#9CB9B7',
+    bad = '#C06225',
+    hintColor,
+    iconColor,
     sounds = {},
-    pitch = 520,
     volume = 1,
-    hint = true,
+    vars = {},
+    askAudio = true,
+    soundOn: startSound = false,
     onAudio,
+    onLine,
     onEnd,
   } = settings
 
@@ -360,17 +334,22 @@ export function mountDialog(container, lines, settings = {}) {
   const q = (s) => root.querySelector(s)
   const scene = q('.dlg-scene'), bubbleEl = q('.dlg-bubble'), bounceEl = q('.dlg-bounce')
   const svg = q('.dlg-shape'), shapeEl = q('.dlg-shape path'), textEl = q('.dlg-text')
-  const arrowEl = q('.dlg-arrow'), choicesEl = q('.dlg-choices'), replayEl = q('.dlg-replay'), hintEl = q('.dlg-hint')
+  const arrowEl = q('.dlg-arrow'), choicesEl = q('.dlg-choices'), hintEl = q('.dlg-hint')
   shapeEl.setAttribute('fill', bubbleColor)
   root.style.setProperty('--dlg-text', textColor)
   root.style.setProperty('--dlg-accent', accent)
   root.style.setProperty('--dlg-hl', highlight)
-  if (settings.hintColor) root.style.setProperty('--dlg-hint', settings.hintColor)
-  replayEl.textContent = loop ? replayText : ''
+  root.style.setProperty('--dlg-good', good)
+  root.style.setProperty('--dlg-bad', bad)
+  if (iconColor) root.style.setProperty('--dlg-icon', iconColor)
+  if (hintColor) root.style.setProperty('--dlg-hint', hintColor)
   hintEl.textContent = matchMedia('(pointer: coarse)').matches ? 'tap to continue' : 'click or press space'
-  let soundOn = sound && !askAudio
-  let hintShown = !hint
 
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const fill = (text) => text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => vars[k] ?? '')
+  let soundOn = false
+
+  // sfx
   function enableSound(on) {
     soundOn = on
     onAudio?.(on)
@@ -379,32 +358,25 @@ export function mountDialog(container, lines, settings = {}) {
     Object.values(sounds).forEach(loadSound)
   }
 
-  // sfx
-  function sfx(kind) {
-    if (!soundOn || !audio || audio.state !== 'running') return
-    const buffer = buffers.get(sounds[kind])
-    if (buffer) return playBuffer(buffer, 1, volume)
-    blip({ next: pitch * 0.75, choose: pitch * 1.5 }[kind], 0.045, 0.04 * volume)
+  function sfx(kind, rate = 1, gain = 1) {
+    const buffer = soundOn && audio?.state === 'running' && buffers.get(sounds[kind])
+    if (buffer) playBuffer(buffer, rate, volume * gain)
   }
 
-  const AUDIO_NODE = {
-    id: '__audio',
-    text: 'audio?',
-    choices: [
-      { label: 'on', next: undefined, action: () => enableSound(true) },
-      { label: 'off', next: undefined, action: () => enableSound(false) },
-    ],
-  }
+  const list = toNodes(lines)
 
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let nodes = new Map(toNodes(lines).map((n) => [n.id, n]))
-  let first = toNodes(lines)[0]?.id
-  AUDIO_NODE.next = first
-  nodes.set('__audio', AUDIO_NODE)
+  // preload every [img]/[icon] so they're cached before their line shows
+  for (const n of list) {
+    for (const [, , src] of String(n.text ?? '').matchAll(TAG)) if (src) new Image().src = src.trim()
+  }
+  const nodes = new Map(list.map((n) => [n.id, n]))
+  nodes.set('__audio', { id: '__audio', text: 'audio?\n(audio recommended)', next: list[0]?.id, choices: [{ label: 'on', sound: true }, { label: 'off', sound: false }] })
+
   let state = { nodeId: null, phase: 'done' }
-  let reveal = null, sceneShown = false, firstLine = true
+  let reveal = null, sceneShown = false, firstLine = true, hintShown = false
   let selected = 0, active = false, pressed = null
-  let compact = false, inner = null, wobbleTime = 0, destroyed = false
+  let compact = false, inner = null, wobbleTime = 0
+  const node = () => nodes.get(state.nodeId)
 
   // sizing
   function fitUnit() {
@@ -417,29 +389,20 @@ export function mountDialog(container, lines, settings = {}) {
   }
 
   function measureBubble() {
-    if (!compact) {
-      inner = null
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
-    } else {
-      inner = { w: bounceEl.offsetWidth / 0.4, h: bounceEl.offsetHeight / 0.4 }
-      svg.setAttribute('viewBox', `0 0 ${inner.w + 2 * PAD} ${inner.h + 2 * PAD}`)
-    }
+    inner = compact ? { w: bounceEl.offsetWidth / 0.4, h: bounceEl.offsetHeight / 0.4 } : null
+    svg.setAttribute('viewBox', inner ? `0 0 ${inner.w + 2 * PAD} ${inner.h + 2 * PAD}` : `0 0 ${W} ${H}`)
     drawShape()
   }
 
   const drawShape = () => shapeEl.setAttribute('d', inner ? buildWobblePath(wobbleTime * 0.15, inner.w, inner.h) : buildWobblePath(wobbleTime * 0.15))
 
-  let raf = 0
   if (!reduced) {
-    let start = null, last = 0
+    let last = 0
     const tick = (now) => {
-      if (destroyed) return
-      start ??= now
-      const t = now - start
-      if (t - last >= 1000 / 30) { last = t; wobbleTime = t / 1000; drawShape() }
-      raf = requestAnimationFrame(tick)
+      if (now - last >= 1000 / 30) { last = now; wobbleTime = now / 1000; drawShape() }
+      requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
+    requestAnimationFrame(tick)
   }
 
   let pendingResize = 0
@@ -450,20 +413,20 @@ export function mountDialog(container, lines, settings = {}) {
   ro.observe(root)
   ro.observe(bounceEl)
 
-  const node = () => nodes.get(state.nodeId)
-
+  // flow
   function goTo(id) {
     if (id === END || id === undefined) return finish()
     const next = nodes.get(id)
     if (!next) throw new Error(`dialog: no line with id "${id}"`)
-    state = { nodeId: id, phase: next.text ? 'revealing' : 'idle' }
+    state = { nodeId: id, phase: 'revealing' }
     showScene()
     if (!firstLine) bounceEl.animate([{ transform: 'scale(0.992)' }, { transform: 'scale(1)' }], spring(600, 30))
     firstLine = false
     hideChoices()
     arrowEl.style.display = 'none'
     hintEl.classList.remove('on')
-    startReveal(next.text)
+    onLine?.(next)
+    startReveal(fill(next.text), next.slow)
   }
 
   function finishReveal() {
@@ -471,6 +434,7 @@ export function mountDialog(container, lines, settings = {}) {
     state.phase = 'idle'
     const n = node()
     if (n.choices?.length) renderChoices(n.choices)
+    else if (n.input) renderInput(n)
     else {
       if (!hintShown) { hintShown = true; hintEl.classList.add('on') }
       arrowEl.style.display = 'flex'
@@ -478,25 +442,19 @@ export function mountDialog(container, lines, settings = {}) {
     }
   }
 
-  // advance
   function advance() {
-    if (state.phase === 'revealing') { reveal?.skip(); return }
-    if (state.phase !== 'idle' || node().choices?.length) return
+    if (state.phase === 'revealing') return reveal?.skip()
+    if (state.phase !== 'idle' || node().choices?.length || node().input) return
     sfx('next')
     goTo(node().next)
   }
 
   function choose(i) {
-    if (state.phase !== 'idle') return
-    const choice = node().choices?.[i]
+    const choice = state.phase === 'idle' && node().choices?.[i]
     if (!choice) return
-    choice.action?.()
+    if ('sound' in choice) enableSound(choice.sound)
     sfx('choose')
     goTo(choice.next === undefined ? node().next : choice.next)
-  }
-
-  function restart() {
-    goTo(first)
   }
 
   function finish() {
@@ -504,127 +462,92 @@ export function mountDialog(container, lines, settings = {}) {
     state.phase = 'done'
     arrowEl.style.display = 'none'
     hideChoices()
-    if (sceneShown) {
-      sceneShown = false
-      const out = scene.animate(
-        [{ transform: 'none', opacity: 1 }, { transform: 'translateY(80px)', opacity: 0 }],
-        { duration: 250, easing: 'ease-in', fill: 'forwards' },
-      )
-      out.onfinish = () => { if (!sceneShown) scene.style.visibility = 'hidden' }
-    }
-    if (loop) {
-      replayEl.style.display = 'flex'
-      replayEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 300, fill: 'both' })
-    }
+    sceneShown = false
+    scene.animate(
+      [{ transform: 'none', opacity: 1 }, { transform: 'translateY(80px)', opacity: 0 }],
+      { duration: 250, easing: 'ease-in', fill: 'forwards' },
+    )
     onEnd?.()
   }
 
   function showScene() {
-    replayEl.style.display = 'none'
     if (sceneShown) return
     sceneShown = true
     firstLine = true
-    scene.getAnimations().forEach((a) => a.cancel())
     scene.style.visibility = 'visible'
+    setTimeout(() => sfx('appear', 0.9), 120)
     bubbleEl.animate(
       [{ transform: 'translateY(60px) scale(0.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
       { ...spring(380, 24), delay: 100, fill: 'both' },
     )
   }
 
-  function startReveal(text) {
+  // reveal
+  function startReveal(text, slow = false) {
     reveal?.cancel()
     textEl.innerHTML = ''
-    const anims = [], counters = []
-    let delay = 0, letters = 0, last = 0, countEnd = 0, any = false
+    const anims = []
+    let delay = 0, letters = 0
 
     for (const line of text.split('\n')) {
       const p = make('p', '', textEl)
       splitWords(parseEffects(line)).forEach((word, wi) => {
-        any = true
         if (wi > 0) p.append(' ')
         const span = make('span', 'dlg-word', p)
-        buildWord(span, word, letters, delay, counters)
+        buildWord(span, word, letters)
         span.dataset.delay = delay
-        last = delay
-        if (hasCount(word)) countEnd = Math.max(countEnd, delay + COUNT_DURATION)
-        delay += stepAfter(word) / speed
-        letters += word.chars.length
+        delay += (STAGGER + pauseAfter(word)) * (slow ? 3 : 1)
+        letters += word.length
       })
     }
     fitText()
 
-    for (const w of textEl.querySelectorAll('.dlg-word')) {
+    const words = [...textEl.querySelectorAll('.dlg-word')]
+    for (const w of words) {
       const d = Number(w.dataset.delay) * 1000
       anims.push(
         w.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: DURATION * 1000, delay: d, easing: 'cubic-bezier(.19, 1, .22, 1)', fill: 'both' }),
         w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 50, delay: d, fill: 'both' }),
         w.animate([{ textShadow: GLOW_OFF }, { textShadow: GLOW_ON, offset: 1 / 6 }, { textShadow: GLOW_OFF }], { duration: 300, delay: d, easing: 'ease-out', fill: 'both' }),
       )
+      for (const pic of w.querySelectorAll('.dlg-img, .dlg-icon')) {
+        anims.push(pic.animate([{ filter: PIC_GLOW_OFF }, { filter: PIC_GLOW_ON, offset: 1 / 6 }, { filter: PIC_GLOW_OFF }], { duration: 300, delay: d, easing: 'ease-out' }))
+      }
     }
-    counters.forEach((c) => c.start())
 
-    const total = any ? Math.max(last + DURATION, countEnd) * 1000 : 0
-    const timer = setTimeout(complete, total)
-    function complete() { clearTimeout(timer); finishReveal() }
+    const lastDelay = words.length ? Number(words[words.length - 1].dataset.delay) : -DURATION
+    const timer = setTimeout(finishReveal, (lastDelay + DURATION) * 1000)
     reveal = {
-      skip() { anims.forEach((a) => a.finish()); counters.forEach((c) => c.skip()); complete() },
-      cancel() { clearTimeout(timer); counters.forEach((c) => c.skip()) },
+      skip() { if (slow) return; clearTimeout(timer); anims.forEach((a) => a.finish()); finishReveal() },
+      cancel() { clearTimeout(timer) },
     }
     if (reduced) reveal.skip()
   }
 
-  function buildWord(span, word, offset, delay, counters) {
-    if (plain(word)) { span.textContent = wordText(word); return }
-    for (const seg of segment(word)) {
-      const cls = seg.effects.map((e) => FX[e]).join(' ')
-      if (seg.kind === 'count') {
-        const c = makeCounter(seg.text, cls, offset + seg.index, delay)
-        span.appendChild(c.el)
-        counters.push(c)
-      } else if (seg.effects.length) {
-        const letter = make('span', cls, span)
-        letter.style.setProperty('--i', offset + seg.index)
-        letter.textContent = seg.char
-      } else span.append(seg.char)
-    }
-  }
-
-  function makeCounter(text, cls, i, delay) {
-    const spec = parseCount(text)
-    const wrap = make('span', cls)
-    wrap.style.cssText = `--i: ${i}; display: inline-grid`
-    if (!spec) { wrap.textContent = text; return { el: wrap, start() {}, skip() {} } }
-    make('span', 'dlg-cell dlg-ghost', wrap).textContent = text
-    const live = make('span', 'dlg-cell', wrap)
-    live.setAttribute('aria-hidden', 'true')
-    live.style.textAlign = spec.prefix ? 'left' : 'right'
-    const show = (v) => (live.textContent = spec.prefix + v.toFixed(spec.decimals) + spec.suffix)
-    show(0)
-    let id = 0, stopped = false
-    return {
-      el: wrap,
-      start() {
-        const begin = performance.now() + delay * 1000
-        const tick = (now) => {
-          if (stopped) return
-          const t = Math.min(1, Math.max(0, (now - begin) / (COUNT_DURATION * 1000)))
-          show(spec.value * (1 - Math.pow(1 - t, 4)))
-          if (t < 1) id = requestAnimationFrame(tick)
-          else {
-            stopped = true
-            live.animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], spring(600, 16))
-          }
+  function buildWord(span, word, offset) {
+    word.forEach((c, i) => {
+      if (c.img || c.icon) {
+        const fx = c.effects.map((e) => `dlg-fx-${e}`).join(' ')
+        let el
+        if (c.img) {
+          el = make('img', `dlg-img ${fx}`, span)
+          el.src = c.img
+          el.alt = ''
+          el.decoding = 'sync'
+          el.addEventListener('load', () => { if (state.phase !== 'done') fitText() }, { once: true })
+        } else {
+          el = make('span', `dlg-icon ${fx}`, span)
+          make('i', '', el).style.setProperty('--src', `url("${encodeURI(c.icon)}")`)
+          el.setAttribute('aria-hidden', 'true')
         }
-        id = requestAnimationFrame(tick)
-      },
-      skip() {
-        if (stopped) return
-        stopped = true
-        cancelAnimationFrame(id)
-        show(spec.value)
-      },
-    }
+        el.style.setProperty('--i', offset + i)
+        return
+      }
+      if (!c.effects.length) return span.append(c.char)
+      const letter = make('span', c.effects.map((e) => `dlg-fx-${e}`).join(' '), span)
+      letter.style.setProperty('--i', offset + i)
+      letter.textContent = c.char
+    })
   }
 
   // fit
@@ -635,27 +558,41 @@ export function mountDialog(container, lines, settings = {}) {
     }
     return n
   }
+
   function fitText() {
     let size = 40
-    while (!compact) {
+    while (!compact && size > 32) {
       textEl.style.fontSize = `calc(var(--u) * ${size})`
       if (countLines() <= 2) break
-      if (size <= 32) { size = 40; break }
-      size = Math.max(size - 1, 32)
+      size--
     }
     textEl.style.fontSize = `calc(var(--u) * ${size})`
   }
 
-  function renderChoices(list) {
+  // cards
+  function showCard(card) {
     choicesEl.getAnimations().forEach((a) => a.cancel())
-    choicesEl.innerHTML = ''
+    choicesEl.replaceChildren(card)
+    card.style.background = choiceColor
+    card.addEventListener('click', (e) => e.stopPropagation())
+    choicesEl.style.display = 'flex'
+    sfx('appear', 1.15, 0.8)
+    choicesEl.animate(
+      [
+        { transform: 'translateY(calc(var(--u) * 40)) scale(0.4) rotate(11.41deg)', opacity: 0 },
+        { transform: 'translateY(0) scale(1) rotate(1.41deg)', opacity: 1 },
+      ],
+      { ...spring(420, 22, 0.9), fill: 'both' },
+    )
+  }
+
+  function renderChoices(choices) {
     selected = 0
     pressed = null
-    const card = make('div', 'dlg-card', choicesEl)
+    const card = make('div', 'dlg-card')
     const nudge = spring(700, 24, 0.6)
-    card.style.background = choiceColor
     card.setAttribute('role', 'listbox')
-    list.forEach((c, i) => {
+    choices.forEach((c, i) => {
       const b = make('button', 'dlg-choice', card)
       b.type = 'button'
       b.setAttribute('role', 'option')
@@ -667,21 +604,43 @@ export function mountDialog(container, lines, settings = {}) {
         [{ opacity: 0, transform: 'translateY(calc(var(--u) * 10))' }, { opacity: 1, transform: 'none' }],
         { ...spring(500, 26), delay: i * 40, fill: 'both' },
       )
-      b.onpointerenter = () => { active = true; selected = i; paint() }
-      b.onfocus = () => { active = true; selected = i; paint() }
+      b.onpointerenter = () => select(i)
+      b.onfocus = () => select(i, true)
       b.onpointerdown = () => { pressed = i; paint() }
       b.onpointerup = () => { pressed = null; paint() }
-      b.onclick = (e) => { e.stopPropagation(); choose(i) }
+      b.onclick = () => choose(i)
     })
     card.onpointerleave = () => { active = false; pressed = null; paint() }
-    choicesEl.style.display = 'flex'
-    choicesEl.animate(
-      [
-        { transform: 'translateY(calc(var(--u) * 40)) scale(0.4) rotate(11.41deg)', opacity: 0 },
-        { transform: 'translateY(0) scale(1) rotate(1.41deg)', opacity: 1 },
-      ],
-      { ...spring(420, 22, 0.9), fill: 'both' },
-    )
+    showCard(card)
+    paint()
+  }
+
+  function renderInput(n) {
+    const card = make('form', 'dlg-card dlg-ask')
+    const field = make('input', 'dlg-field', card)
+    field.type = 'text'
+    field.maxLength = 20
+    field.autocomplete = 'off'
+    field.enterKeyHint = 'done'
+    field.placeholder = n.placeholder ?? 'type here'
+    field.setAttribute('aria-label', fill(n.text))
+    make('button', 'dlg-go', card).textContent = 'ok'
+    card.addEventListener('submit', (e) => {
+      e.preventDefault()
+      if (state.phase !== 'idle' || node() !== n) return
+      vars[n.input] = field.value.trim() || 'friend'
+      field.blur()
+      sfx('choose')
+      goTo(n.next)
+    })
+    showCard(card)
+    setTimeout(() => field.focus({ preventScroll: true }), 250)
+  }
+
+  function select(i, quiet) {
+    if (!quiet && (selected !== i || !active)) sfx('hover', 1, 0.5)
+    active = true
+    selected = i
     paint()
   }
 
@@ -704,83 +663,38 @@ export function mountDialog(container, lines, settings = {}) {
     out.onfinish = () => {
       if (choicesEl.firstChild !== card) return
       choicesEl.style.display = 'none'
-      choicesEl.innerHTML = ''
+      choicesEl.replaceChildren()
     }
   }
 
-  function onClick(e) {
-    if (e.target.closest('.dlg-choices')) return
-    if (state.phase === 'done') { if (loop) restart() } else advance()
-  }
+  // input
+  root.addEventListener('click', (e) => { if (!e.target.closest('.dlg-choices')) advance() })
 
-  function onKey(e) {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+  addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || state.phase === 'done') return
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return
     if (e.target.closest?.('button') && !root.contains(e.target)) return
-    if (state.phase === 'done') return
     const choices = state.phase === 'idle' ? node().choices ?? [] : []
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!choices.length) return
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && choices.length) {
       e.preventDefault()
-      active = true
-      selected = (selected + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length
-      paint()
-      return
-    }
-    if (/^[1-9]$/.test(e.key) && choices.length) {
-      const i = Number(e.key) - 1
-      if (i < choices.length) choose(i)
-      return
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
+      select((selected + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length)
+    } else if (/^[1-9]$/.test(e.key) && choices.length) {
+      choose(Number(e.key) - 1)
+    } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      if (choices.length) choose(selected)
-      else advance()
+      choices.length ? choose(selected) : advance()
     }
-  }
-
-  root.addEventListener('click', onClick)
-  addEventListener('keydown', onKey)
-  fitUnit()
-  measureBubble()
-  // unlock
-  const unlock = () => { if (soundOn) unlockAudio() }
-  addEventListener('pointerdown', unlock)
-  addEventListener('keydown', unlock)
-
-  fontReady().then(() => {
-    if (destroyed) return
-    fitUnit()
-    goTo(askAudio && sound ? '__audio' : first)
   })
 
-  return {
-    next: advance,
-    restart,
-    setSound: enableSound,
-    jump: (id) => goTo(id),
-    say(text) {
-      const back = state.phase === 'done' ? END : state.nodeId
-      nodes.set('__say', { id: '__say', text, next: back })
-      goTo('__say')
-    },
-    setLines(newLines) {
-      const list = toNodes(newLines)
-      nodes = new Map(list.map((n) => [n.id, n]))
-      first = list[0]?.id
-      AUDIO_NODE.next = first
-      nodes.set('__audio', AUDIO_NODE)
-      restart()
-    },
-    destroy() {
-      destroyed = true
-      reveal?.cancel()
-      cancelAnimationFrame(raf)
-      ro.disconnect()
-      removeEventListener('keydown', onKey)
-      removeEventListener('pointerdown', unlock)
-      removeEventListener('keydown', unlock)
-      root.remove()
-    },
-  }
+  addEventListener('pointerdown', () => { if (soundOn) unlockAudio() })
+
+  fitUnit()
+  measureBubble()
+  if (!askAudio) enableSound(startSound)
+  fontReady().then(() => {
+    fitUnit()
+    goTo(askAudio ? '__audio' : list[0]?.id)
+  })
+
+  return { sfx }
 }
