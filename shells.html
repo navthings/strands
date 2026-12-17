@@ -11,6 +11,11 @@ button:hover{color:#C06225}button:focus-visible{outline:2px solid #C06225}
 #dialog{position:fixed;left:0;right:0;bottom:28px;height:540px;z-index:40;pointer-events:none}#dialog .dlg-scene{pointer-events:auto}
 #pick .flame,#pick .sway{animation:none}
 @view-transition{navigation:auto}
+#end{position:fixed;inset:0;z-index:50;display:grid;place-items:center;color:#EAE0C7;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#end svg{position:absolute;inset:0;width:100%;height:100%}
+.et{position:relative;max-width:min(780px,86vw);text-align:center;font-size:clamp(28px,4.6vw,52px);line-height:1.3;text-wrap:balance}.et span{display:inline-block}
+.eh{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:15px;color:#b0a282;opacity:0;transition:opacity .6s}.eh.on{opacity:1}.eh a{color:#b0a282}
+#tip{transition:opacity .2s;pointer-events:none}
 .tap{cursor:pointer}
 #pick [data-k]{transition:transform .3s cubic-bezier(.34,1.56,.64,1);transform-box:fill-box;transform-origin:50% 70%}
 #pick:not(.done) [data-k]:hover{transform:translateY(-12px) rotate(-1.5deg)}
@@ -26,7 +31,7 @@ button:hover{color:#C06225}button:focus-visible{outline:2px solid #C06225}
 .zf{animation:zf 2.4s linear infinite}@keyframes zf{0%{transform:translate(0,4px);opacity:0}25%{opacity:.75}100%{transform:translate(7px,-13px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.flame,.eyes,.zzz,.zf{animation:none}}
 </style></head><body><div id="mk">
-<svg id="bd" viewBox="0 0 800 580" role="img"><title>Paper-cut board with sleeping snakes</title><g id="base"></g><g id="lad"></g><g id="snk"></g><g id="mat" class="tap"></g><g id="sh" class="tap"></g><g id="fx"></g><g id="pin"></g><g id="top"></g><g id="say"></g><g id="pick"></g></svg>
+<svg id="bd" viewBox="0 0 800 580" role="img"><title>Paper-cut board with sleeping snakes</title><g id="base"></g><g id="lad"></g><g id="snk"></g><g id="mat" class="tap"></g><g id="sh" class="tap"></g><g id="fx"></g><g id="pin"></g><g id="top"></g><g id="tip"></g><g id="say"></g><g id="pick"></g></svg>
 
 <div class="foot"><a href="index.html">intro</a><a href="credits.html">credits</a></div></div><div id="dialog"></div>
 <script>
@@ -119,11 +124,18 @@ mood('ok');pin();[...(MODE==='wake'?asleep:[]),...awake].forEach((h,i)=>setTimeo
 function torn(cx,cy,w,h,sd){const q=[],c=[[-w,-h],[w,-h],[w,h],[-w,h]];for(let s=0;s<4;s++)for(let k=0;k<8;k++){const t=k/8;q.push([cx+mix(c[s][0],c[(s+1)%4][0],t)+(rnd(sd+s*9+k)-.5)*6,cy+mix(c[s][1],c[(s+1)%4][1],t)+(rnd(sd+s*13+k+40)-.5)*6])}return P(q)+'Z'}
 const CARDS=[['lamp','diya','a little light','in the dark','#E4BC6C'],['bud','kamal',"a lotus that hasn't",'bloomed yet','#D0A3B5'],['pawn','goti','the oldest piece','in the game','#86ADA2']]
 const fade=(el,a,b,d,delay=0)=>el.animate([{opacity:a},{opacity:b}],{duration:d,delay,fill:'forwards'})
-function payoff(){say('');const fall=Object.entries(S).reduce((t,[a,b])=>t+(a-b),0),climb=Object.entries(L).reduce((t,[a,b])=>t+(b-a),0)
-import('./dialog.js?v=17').then(({mountDialog})=>{const box=document.createElement('div');box.id='dialog';$('dialog').replaceWith(box)
-mountDialog(box,['[wobble]moksha![/wobble]',`you made it in ${turn} rolls`,"but here's the thing",`the snakes on this board\nfall [shake]${fall}[/shake] squares in total`,`the ladders only climb [wobble]${climb}[/wobble]`,'and the longest snakes\nwait right near the top',{text:'because being good is harder.',slow:true}],
-{bubbleColor:'#2E211B',choiceColor:'#3E2E26',textColor:'#EAE0C7',accent:'#C06225',highlight:'#55423A',hintColor:'#b0a282',askAudio:false,soundOn:true,volume:.7,sounds:{next:'sfx/ui/next.mp3',choose:'sfx/ui/choose.mp3',appear:'sfx/ui/appear.mp3',hover:'sfx/ui/hover.mp3'},
-onEnd:()=>{}})})}
+function ending(){say('');const fall=Object.entries(S).reduce((t,[a,b])=>t+(a-b),0),climb=Object.entries(L).reduce((t,[a,b])=>t+(b-a),0)
+const END=['moksha.',`on this board the snakes drop you ${fall} squares`,`the ladders only lift you ${climb}`,'and the longest snakes wait right near the top','the people who made it knew that','being good is harder than being bad','you can slip, even at the very end','but the board still ends in moksha','so you keep throwing']
+const el=document.createElement('div');el.id='end';el.innerHTML='<svg><path fill="#2E211B"/></svg><div class="et"></div><div class="eh">tap to continue</div>';document.body.appendChild(el)
+const path=el.querySelector('path'),et=el.querySelector('.et'),eh=el.querySelector('.eh'),t0=performance.now(),D=2400
+const wave=now=>{const q=Math.min(1,(now-t0)/D),e=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2,w=innerWidth,h=innerHeight,lv=mix(h+60,-90,e),T=now/1000;let d=`M0 ${h}`
+for(let x=0;x<=w+20;x+=20)d+=`L${x} ${(lv+Math.sin(x/90+T*2.2)*16+Math.sin(x/37-T*3.1)*6).toFixed(1)}`
+path.setAttribute('d',d+`L${w} ${h}Z`);if(q<1)return requestAnimationFrame(wave);el.style.background='#2E211B';el.querySelector('svg').remove();next()};requestAnimationFrame(wave)
+let i=-1,ready=false
+function next(){if(i>=END.length-1)return;i++;ready=false;eh.classList.remove('on');et.innerHTML=END[i].split(' ').map(w=>`<span>${w}</span>`).join(' ')
+const ws=[...et.children];ws.forEach((s,k)=>s.animate([{opacity:0,transform:'scale(1.35)'},{opacity:1,transform:'none'}],{duration:450,delay:k*130,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}))
+setTimeout(()=>{ready=true;if(i<END.length-1)eh.classList.add('on');else{eh.innerHTML='<a href="credits.html">credits</a>';eh.classList.add('on')}},ws.length*130+500)}
+el.addEventListener('click',e=>{if(!e.target.closest('a')&&ready)next()});addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&ready)next()})}
 function deal(){const P=$('pick'),cards=[...P.querySelectorAll('[data-k]')],title=P.children[1];P.classList.add('done');title.setAttribute('opacity',0);cards.forEach(c=>c.setAttribute('opacity',0))
 tween(400,q=>title.setAttribute('opacity',q))
 cards.forEach((c,i)=>setTimeout(()=>{
@@ -199,10 +211,13 @@ for(let k=1;k<=n;k++){if(!ok())return;shells(k);await hop(pos,++pos);await wait(
 const to=L[pos]||S[pos],from=pos;if(!ok())return
 if(to&&S[from]){await eat(from,to);if(!ok())return}else if(to){mood(S[from]?'scared':'happy');pin();say(S[pos]?N[pos]+'... a snake':N[pos]+'! a ladder',S[pos]?'snake':'ladder');await wait(300);if(S[from]){const[a,b]=at(from),o=a>320?-46:46;tween(260,q=>pin(a+o*q,b-6*q,1,1,Math.sin(q*Math.PI)*16))}await rouse(from);if(S[from])$('bd').animate([{transform:'none'},{transform:'translate(-5px,2px)'},{transform:'translate(4px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'none'}],{duration:300});await wait(250);if(!ok())return;say('');await climb(from,to);if(!ok())return;pos=to;mood(S[from]?'ok':'happy');pin()}
 say(N[pos]||'')
-if(pos===68){mood('happy');await tween(500,q=>pin(undefined,undefined,1+Math.sin(q*Math.PI)*.35,1+Math.sin(q*Math.PI)*.35,Math.sin(q*Math.PI)*16));await wait(1200);if(!ok())return;say(MODE==='wake'?'they were there the whole time':'these are the ones you missed','snake');for(const h of heads)if(!wake[h]){rouse(h);await wait(130)}await wait(1800);if(ok())return payoff()}
+if(pos===68){mood('happy');await tween(500,q=>pin(undefined,undefined,1+Math.sin(q*Math.PI)*.35,1+Math.sin(q*Math.PI)*.35,Math.sin(q*Math.PI)*16));await wait(1200);if(!ok())return;say(MODE==='wake'?'they were there the whole time':'these are the ones you missed','snake');for(const h of heads)if(!wake[h]){rouse(h);await wait(130)}await wait(1800);if(ok())return ending()}
 if(pos!==68&&ok())await afterTurn();shells();if(ok())busy=false}
 function reset(rig=true){EAT=0;script=rig?[...RIG]:[];run++;busy=false;pos=1;turn=0;for(const n in bulge)bulge[n]=-1;for(const n in jaw)jaw[n]=0;$('pin').style.opacity=1;for(const n in wake){cancelAnimationFrame(raf[n]);wake[n]=0}say('');jumps();mood('ok');pin();scatter();shells()}
 if(0)$('who').onclick=()=>{const k=Object.keys(PIECE);KIND=k[(k.indexOf(KIND)+1)%k.length];$('who').textContent='counter: '+KIND;mood(MOOD);pin()};addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!busy&&!e.repeat){e.preventDefault();play()}});$('sh').onclick=$('mat').onclick=play;
-for(const g of['lad','snk'])$(g).onclick=e=>{const n=e.target.closest('[data-n]')?.dataset.n;if(n)rouse(+n,wake[n]>.5?0:1)}
+function tip(n){const[x,y]=at(n),t=`${n} · ${N[n]}`,g=say.g||(say.g=document.createElement('canvas').getContext('2d'));g.font='15px Jua';const w=g.measureText(t).width+24,top=y-C/2-34
+$('tip').innerHTML=`<rect x="${x-w/2}" y="${top}" width="${w}" height="28" rx="10" fill="${B}"/><path d="M${x-6} ${top+28}L${x+6} ${top+28}L${x} ${top+35}Z" fill="${B}"/><text x="${x}" y="${top+19}" text-anchor="middle" font-size="15" fill="#EAE0C7">${t}</text>`;$('tip').style.opacity=1
+clearTimeout(tip.t);tip.t=setTimeout(()=>{$('tip').style.opacity=0},1600)}
+$('bd').addEventListener('click',e=>{if(e.target.closest('#mat,#sh,#pick'))return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('bd').getScreenCTM().inverse()),c=Math.floor((p.x-X)/C),rr=Math.floor((p.y-Y)/C);if(c<0||c>8||rr<0||rr>7)return;const r=7-rr;tip(r*9+(r%2?8-c:c)+1)})
 base();mat();jumps();mood('ok');pin();scatter();shells();picker()
 </script></body></html>
