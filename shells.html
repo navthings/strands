@@ -104,12 +104,12 @@ await tween(Math.min(720,320+len*1.1),q=>{const e=1-Math.pow(1-q,3),st=Math.max(
 lit[n]=len;await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(u,v,1+.16*c,1-.14*c)});puff(u,v,6,'#FFF3D6')
 tween(700,q=>{lit[n]=len*(1-q);jumps()})}
 async function eat(n,to){const me=run,ok=()=>me===run,[hx,hy]=at(n),[tx,ty]=at(to)
-mood('scared');pin();say(N[n]+'... a snake','snake');await wait(350);if(!ok())return
-const sp=spine(n,1),dx=sp[0][0]-sp[3][0],dy=sp[0][1]-sp[3][1],dl=Math.hypot(dx,dy),px=hx+dx/dl*15,py=hy+dy/dl*15-6
-const r0=wake[n];tween(650,q=>{const e=1-Math.pow(1-q,3);pin(mix(hx,px,e),mix(hy,py,e),1,1,Math.sin(q*Math.PI)*10)});await rouse(n);if(!ok())return
-await tween(800,q=>pin(px,py,1,1,Math.abs(Math.sin(q*Math.PI*2))*4,Math.sin(q*Math.PI*4)*12*(1-q*.4)));if(!ok())return
-await tween(150,q=>pin(px,py,1+.14*q,1-.12*q))
-await tween(260,q=>{const e=q*q;pin(mix(px,hx,e),mix(py,hy,e),1.14*(1-e),.88*(1-e))});$('pin').style.opacity=0;say('')
+mood('scared');pin();say(N[n]+'... a snake');await wait(900);say('');if(!ok())return
+const sp=spine(n,1),dx=sp[0][0]-sp[3][0],dy=sp[0][1]-sp[3][1],dl=Math.hypot(dx,dy),px=hx+dx/dl*30,py=hy+dy/dl*30-8
+const r0=wake[n];tween(650,q=>{const e=1-Math.pow(1-q,3);pin(mix(hx,px,e),mix(hy,py,e),mix(1,.85,e),mix(1,.85,e),Math.sin(q*Math.PI)*10)});await rouse(n);if(!ok())return
+await tween(800,q=>pin(px,py,.85,.85,Math.abs(Math.sin(q*Math.PI*2))*4,Math.sin(q*Math.PI*4)*12*(1-q*.4)));if(!ok())return
+await tween(150,q=>pin(px,py,.85*(1+.14*q),.85*(1-.12*q)))
+await tween(260,q=>{const e=q*q;pin(mix(px,hx,e),mix(py,hy,e),.97*(1-e),.75*(1-e))});$('pin').style.opacity=0;say('')
 $('bd').animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(3px,-2px)'},{transform:'none'}],{duration:240})
 await wait(250);if(!ok())return
 await tween(1500,q=>{bulge[n]=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2;jumps()});bulge[n]=-1;EAT=0;jumps();if(!ok())return
@@ -125,7 +125,8 @@ function torn(cx,cy,w,h,sd){const q=[],c=[[-w,-h],[w,-h],[w,h],[-w,h]];for(let s
 const CARDS=[['lamp','diya','a little light','in the dark','#E4BC6C'],['bud','kamal',"a lotus that hasn't",'bloomed yet','#D0A3B5'],['pawn','goti','the oldest piece','in the game','#86ADA2']]
 const fade=(el,a,b,d,delay=0)=>el.animate([{opacity:a},{opacity:b}],{duration:d,delay,fill:'forwards'})
 function ending(){say('');const fall=Object.entries(S).reduce((t,[a,b])=>t+(a-b),0),climb=Object.entries(L).reduce((t,[a,b])=>t+(b-a),0)
-const END=['moksha.',`on this board the snakes drop you ${fall} squares`,`the ladders only lift you ${climb}`,'and the longest snakes wait right near the top','the people who made it knew that','being good is harder than being bad','you can slip, even at the very end','but the board still ends in moksha','so you keep throwing']
+let who='';try{who=sessionStorage.getItem('name')||''}catch(e){}
+const END=['moksha.',`the snakes on this board drop you ${fall} squares`,`the ladders only lift you ${climb}`,'someone drew that on purpose, hundreds of years ago','and the snakes still look familiar','one more video. one more scroll. one more "later"','the ladders are still small and kind of boring','finishing the thing. being kind. sleeping on time','being good is harder. it always was',who?`but you're still climbing, ${who}`:"but you're still climbing"]
 const el=document.createElement('div');el.id='end';el.innerHTML='<svg><path fill="#2E211B"/></svg><div class="et"></div><div class="eh">tap to continue</div>';document.body.appendChild(el)
 const path=el.querySelector('path'),et=el.querySelector('.et'),eh=el.querySelector('.eh'),t0=performance.now(),D=2400
 const wave=now=>{const q=Math.min(1,(now-t0)/D),e=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2,w=innerWidth,h=innerHeight,lv=mix(h+60,-90,e),T=now/1000;let d=`M0 ${h}`
@@ -219,5 +220,5 @@ function tip(n){const[x,y]=at(n),t=`${n} · ${N[n]}`,g=say.g||(say.g=document.cr
 $('tip').innerHTML=`<rect x="${x-w/2}" y="${top}" width="${w}" height="28" rx="10" fill="${B}"/><path d="M${x-6} ${top+28}L${x+6} ${top+28}L${x} ${top+35}Z" fill="${B}"/><text x="${x}" y="${top+19}" text-anchor="middle" font-size="15" fill="#EAE0C7">${t}</text>`;$('tip').style.opacity=1
 clearTimeout(tip.t);tip.t=setTimeout(()=>{$('tip').style.opacity=0},1600)}
 $('bd').addEventListener('click',e=>{if(e.target.closest('#mat,#sh,#pick'))return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('bd').getScreenCTM().inverse()),c=Math.floor((p.x-X)/C),rr=Math.floor((p.y-Y)/C);if(c<0||c>8||rr<0||rr>7)return;const r=7-rr;tip(r*9+(r%2?8-c:c)+1)})
-base();mat();jumps();mood('ok');pin();scatter();shells();picker()
+Promise.race([document.fonts.load('20px Jua'),wait(2500)]).then(()=>{base();mat();jumps();mood('ok');pin();scatter();shells();picker()})
 </script></body></html>
