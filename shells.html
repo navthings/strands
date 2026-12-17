@@ -31,7 +31,7 @@ button:hover{color:#C06225}button:focus-visible{outline:2px solid #C06225}
 .zf{animation:zf 2.4s linear infinite}@keyframes zf{0%{transform:translate(0,4px);opacity:0}25%{opacity:.75}100%{transform:translate(7px,-13px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.flame,.eyes,.zzz,.zf{animation:none}}
 </style></head><body><div id="mk">
-<svg id="bd" viewBox="0 0 800 580" role="img"><title>Paper-cut board with sleeping snakes</title><g id="base"></g><g id="lad"></g><g id="snk"></g><g id="mat" class="tap"></g><g id="sh" class="tap"></g><g id="fx"></g><g id="pin"></g><g id="top"></g><g id="lip"></g><g id="tip"></g><g id="say"></g><g id="pick"></g></svg>
+<svg id="bd" viewBox="0 0 800 580" role="img"><title>Paper-cut board with sleeping snakes</title><g id="base"></g><g id="lad"></g><g id="snk"></g><g id="mat" class="tap"></g><g id="sh" class="tap"></g><g id="fx"></g><g id="pin"></g><g id="top"></g><g id="tip"></g><g id="say"></g><g id="pick"></g></svg>
 
 <div class="foot"><a href="index.html">intro</a><a href="credits.html">credits</a></div></div><div id="dialog"></div>
 <script>
@@ -64,17 +64,17 @@ function base(){let o='';for(let n=1;n<=72;n++){const[x,y]=at(n),r=Math.floor((n
 o+=`<g><path d="${tile(n)}" fill="${g?'#C06225':d?ROW[r]:tint(ROW[r])}"/>`
 if(ICON[n]){const f=L[n],w=ICON[n][1],k=(g?42:f?25:33)/w;o+=`<path d="${ICON[n][0]}" transform="translate(${x-(g?21:f?24:16)} ${y-(g?15:f?4:9)}) scale(${k})" fill="${g||d?'#FFF6E4':DEEP[r]}" opacity="${g?1:.92}"/>`}
 o+=`<text x="${x-27}" y="${y-15}" font-size="14" fill="${g?'#FBF3E2':B}" opacity="${g?1:.75}">${n}</text></g>`}$('base').innerHTML=o}
-let EAT=0;const peek={},wake={},jaw={},bulge={};for(const n of[...heads,...feet]){wake[n]=0;bulge[n]=-1}
+let EAT=0;const REACH={};const peek={},wake={},jaw={},bulge={},lunge={},chomp={};for(const n of[...heads,...feet]){wake[n]=0;bulge[n]=-1}
 function spine(n,t){const[x,y]=at(n),[u,v]=at(S[n]),l=Math.hypot(u-x,v-y),nx=-(v-y)/l,ny=(u-x)/l,w=Math.max(2,Math.round(l/95)),sg=n%2?1:-1,M=Math.max(44,Math.round(l/5)),p=[]
 for(let i=0;i<=M;i++){const k=i/M,a=.5+k*Math.PI*3.4,r=mix(19,3,k),s=Math.sin(k*Math.PI*w)*17*sg*Math.min(1,k*5)
 p.push([mix(x-5+Math.cos(a)*r,x+(u-x)*k+nx*s,t),mix(y+7+Math.sin(a)*r*.82,y+(v-y)*k+ny*s,t),mix(4.6*(1-k*.55),9.5*Math.pow(1-k,.5)+1.3,t)])}return p}
-function snake(n,i){const t=wake[n],p=spine(n,t),[c1,c2]=SKIN[i%5],a=[],b=[];if(bulge[n]>=0)p.forEach((q,k)=>{const d=k/(p.length-1)-bulge[n];q[2]*=1+1.6*Math.exp(-d*d/.0035)})
+function snake(n,i){const t=wake[n],p=spine(n,t),[c1,c2]=SKIN[i%5],a=[],b=[];if(lunge[n]){const ux=p[0][0]-p[3][0],uy=p[0][1]-p[3][1],ul=Math.hypot(ux,uy)||1;p.forEach((q,k)=>{const f=Math.pow(Math.max(0,1-k/(p.length*.45)),2)*lunge[n]*(REACH[n]||36);q[0]+=ux/ul*f;q[1]+=uy/ul*f})}if(bulge[n]>=0)p.forEach((q,k)=>{const d=k/(p.length-1)-bulge[n];q[2]*=1+1.6*Math.exp(-d*d/.0035)})
 p.forEach((q,k)=>{const e=p[Math.max(0,k-1)],f=p[Math.min(p.length-1,k+1)],l=Math.hypot(f[0]-e[0],f[1]-e[1])||1,nx=-(f[1]-e[1])/l*q[2],ny=(f[0]-e[0])/l*q[2];a.push([q[0]+nx,q[1]+ny]);b.push([q[0]-nx,q[1]-ny])})
 const body=P([...a,...b.slice().reverse()])+'Z';let st=''
 for(let k=5;k<p.length-3;k+=6)st+=P([a[k],a[k+1],a[k+2],b[k+2],b[k+1],b[k]])+'Z'
 const pk=peek[n]||0,hx=p[0][0],hy=p[0][1]-pk*5*(1-t),g=p[3],ang=Math.atan2(hy-g[1],hx-g[0])*180/Math.PI+pk*(1-t)*16*Math.sin(TT*2.6+n),z=mix(.8,1.12,t)+pk*.12,o=t>.5||pk>.4,tl=pk>.4&&t<.5?2+7*Math.pow(Math.abs(Math.sin(TT*9+n)),3):8
 const eye=s=>o?`<circle cx="4" cy="${s*6}" r="4.2" fill="#FFF8EA"/><circle cx="5.4" cy="${s*6}" r="2.1" fill="${B}"/>`:`<path d="M1.5 ${s*6}q3 ${s*3.4} 6 0" fill="none" stroke="#FFF8EA" stroke-width="1.8" stroke-linecap="round"/>`
-return `<g class="tap" data-n="${n}"><g class="${o?'':'zzz'}" style="animation-delay:-${(n*.37).toFixed(2)}s"><path d="${body}" fill="${B}" opacity=".2" transform="translate(2 3)"/><path d="${body}" fill="${c1}" stroke="${c1}" stroke-width="1.5" stroke-linejoin="round"/><path d="${st}" fill="${c2}"/><g transform="translate(${hx} ${hy}) rotate(${ang}) scale(${z*Math.max(0,1-(jaw[n]||0)*4)})">${o&&!jaw[n]?`<path d="M15 0L${15+tl} 0M${15+tl} 0L${19+tl} -4M${15+tl} 0L${19+tl} 4" stroke="#C8402E" stroke-width="2.2" fill="none" stroke-linecap="round"/>`:''}<path d="M-9 -9C0 -14 16 -11 17 0C16 11 0 14 -9 9Z" fill="${c1}"/>${eye(1)}${eye(-1)}</g>${(jaw[n]||0)>.02?`<g transform="translate(${hx} ${hy-4}) scale(${jaw[n]*1.2})"><ellipse cx="0" cy="-6" rx="25" ry="10" fill="#FFF8EA"/><ellipse cx="0" cy="-6" rx="21" ry="7" fill="#4A1620"/></g>`:''}</g>${o?'':`<text class="zf" style="animation-delay:-${(n*.5).toFixed(1)}s" x="${at(n)[0]+15}" y="${at(n)[1]-14}" font-size="12" fill="${B}">z</text><text class="zf" style="animation-delay:-${(n*.5+1.2).toFixed(1)}s" x="${at(n)[0]+15}" y="${at(n)[1]-14}" font-size="9" fill="${B}">z</text>`}</g>`}
+return `<g class="tap" data-n="${n}"><g class="${o?'':'zzz'}" style="animation-delay:-${(n*.37).toFixed(2)}s"><path d="${body}" fill="${B}" opacity=".2" transform="translate(2 3)"/><path d="${body}" fill="${c1}" stroke="${c1}" stroke-width="1.5" stroke-linejoin="round"/><path d="${st}" fill="${c2}"/><g transform="translate(${hx} ${hy}) rotate(${ang}) scale(${z*(1+(lunge[n]||0)*.35)*(1-(chomp[n]||0)*.2)} ${z*(1+(lunge[n]||0)*.35)*(1+(chomp[n]||0)*.2)})">${o&&!jaw[n]?`<path d="M15 0L${15+tl} 0M${15+tl} 0L${19+tl} -4M${15+tl} 0L${19+tl} 4" stroke="#C8402E" stroke-width="2.2" fill="none" stroke-linecap="round"/>`:''}<path d="M-9 -9C0 -14 16 -11 17 0C16 11 0 14 -9 9Z" fill="${c1}"/>${eye(1)}${eye(-1)}</g></g>${o?'':`<text class="zf" style="animation-delay:-${(n*.5).toFixed(1)}s" x="${at(n)[0]+15}" y="${at(n)[1]-14}" font-size="12" fill="${B}">z</text><text class="zf" style="animation-delay:-${(n*.5+1.2).toFixed(1)}s" x="${at(n)[0]+15}" y="${at(n)[1]-14}" font-size="9" fill="${B}">z</text>`}</g>`}
 function ladder(n){const T=Math.min(1,Math.max(0,wake[n]));if(T>.02){const[x,y]=at(n),[u,v]=at(L[n]),len=Math.hypot(u-x,v-y),ux=(u-x)/len,uy=(v-y)/len,g=T*len,px=-uy*10,py=ux*10,x2=x+ux*g,y2=y+uy*g,k=Math.round(len/17);let r=''
 let rl='';for(let i=1;i<k;i++){const d=i/k*len;if(d>g-3)break;const w=Math.min(1,(g-d)/14),j=(rnd(n+i)-.5)*3,cx=x+ux*d,cy=y+uy*d,seg=`M${cx+px*w} ${cy+py*w+j}L${cx-px*w} ${cy-py*w-j}`;if((lit[n]||0)>=d)rl+=seg;else r+=seg}
 const rail=`M${x+px} ${y+py}L${x2+px} ${y2+py}M${x-px} ${y-py}L${x2-px} ${y2-py}`
@@ -88,10 +88,7 @@ const CACHE={}
 function slot(k,parent){let c=CACHE[k];if(!c)c=CACHE[k]={el:document.createElementNS('http://www.w3.org/2000/svg','g'),h:null};if(c.el.parentNode!==parent)parent.appendChild(c.el);return c}
 function draw(c,h){if(h!==c.h){c.el.innerHTML=h;c.h=h}}
 // only redraw what changed, so sleeping snakes keep breathing
-const LIPB='M-22 -6C-20 12 -10 18 0 18C10 18 20 12 22 -6C12 0 -12 0 -22 -6Z'
-function lip(){for(const n of heads){const j=jaw[n]||0;if(j<=.02)continue;const[hx,hy]=spine(n,wake[n])[0],[c1,c2]=SKIN[heads.indexOf(n)%5]
-return `<g transform="translate(${hx} ${hy-4}) scale(${j*1.2})">${out(LIPB)}<path d="${LIPB}" fill="${c1}"/><path d="M-15 12.5Q0 19 15 12.5" fill="none" stroke="#FFD467" stroke-width="2.8" stroke-dasharray="0.1 5.4" stroke-linecap="round"/></g>`}return ''}
-function jumps(){$('lip').innerHTML=lip();for(const n of feet)draw(slot('l'+n,$('lad')),ladder(n))
+function jumps(){for(const n of feet)draw(slot('l'+n,$('lad')),ladder(n))
 const hs=order(heads);for(const n of hs)draw(slot('s'+n,n===EAT?$('top'):$('snk')),snake(n,heads.indexOf(n)))
 const k=hs.join()+EAT;if(k!==jumps.k){jumps.k=k;const sk=$('snk');let i=0;for(const n of hs){if(n===EAT)continue;const el=CACHE['s'+n].el;if(sk.children[i]!==el)sk.insertBefore(el,sk.children[i]||null);i++}}}
 let pos=1,turn=0,busy=false,run=0,spots=[],up=[1,0,1,1,0,1],raf={}
@@ -108,13 +105,13 @@ lit[n]=len;await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(u,v,1+.16*c,1-.14
 tween(700,q=>{lit[n]=len*(1-q);jumps()})}
 async function eat(n,to){const me=run,ok=()=>me===run,[hx,hy]=at(n),[tx,ty]=at(to)
 mood('scared');pin();say(N[n]+'... a snake');await wait(900);say('');if(!ok())return
-const top=hy-32
-tween(700,q=>{const e=1-Math.pow(1-q,3);pin(hx,mix(hy,top,e),mix(1,.85,e),mix(1,.85,e),Math.sin(q*Math.PI)*12)});await rouse(n);if(!ok())return
-await tween(380,q=>{jaw[n]=1+2.6*Math.pow(q-1,3)+1.6*Math.pow(q-1,2);jumps()});if(!ok())return
-await tween(800,q=>pin(hx,top,.85,.85,0,Math.sin(q*Math.PI*4)*11*(1-q*.3)));if(!ok())return
-await tween(140,q=>pin(hx,top,.85*(1+.12*q),.85*(1-.12*q)))
-await tween(340,q=>{const e=q*q;pin(hx,mix(top,hy+16,e),.85*(1-e*.3),.85*(1-e*.3))});$('pin').style.opacity=0;if(!ok())return
-await tween(180,q=>{jaw[n]=1+Math.sin(q*Math.PI)*.12;jumps()});await tween(240,q=>{jaw[n]=1-q;jumps()});jaw[n]=0;jumps()
+const sp=spine(n,1),ux=(sp[0][0]-sp[3][0]),uy=(sp[0][1]-sp[3][1]),ul=Math.hypot(ux,uy),fx=Math.min(Math.max(hx+ux/ul*56,X+16),X+9*C-16),fy=Math.min(Math.max(hy+uy/ul*56,Y+16),Y+8*C-16),reach=Math.hypot(fx-hx,fy-hy)
+await tween(320,q=>{const e=q*q*(3-2*q);pin(mix(hx,fx,e),mix(hy,fy,e),1,1,Math.sin(q*Math.PI)*16)});if(!ok())return
+await rouse(n);await wait(350);if(!ok())return
+REACH[n]=reach;EAT=n;await tween(220,q=>{lunge[n]=-.2*Math.sin(q*Math.PI/2);jumps()})
+await tween(170,q=>{lunge[n]=mix(-.2,1,q*q);jumps();if(q>.5)pin(fx,fy,1-(q-.5)*1.2,1-(q-.5)*1.2)});$('pin').style.opacity=0
+await tween(360,q=>{chomp[n]=Math.sin(q*Math.PI*2)*(1-q);jumps()});chomp[n]=0
+await tween(320,q=>{lunge[n]=1-q*q*(3-2*q);jumps()});lunge[n]=0;jumps();say('')
 $('bd').animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(3px,-2px)'},{transform:'none'}],{duration:240})
 await wait(250);if(!ok())return
 await tween(1500,q=>{bulge[n]=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2;jumps()});bulge[n]=-1;EAT=0;jumps();if(!ok())return
@@ -220,7 +217,7 @@ if(to&&S[from]){await eat(from,to);if(!ok())return}else if(to){mood(S[from]?'sca
 say(N[pos]||'')
 if(pos===68){mood('happy');await tween(500,q=>pin(undefined,undefined,1+Math.sin(q*Math.PI)*.35,1+Math.sin(q*Math.PI)*.35,Math.sin(q*Math.PI)*16));await wait(1200);if(!ok())return;say(MODE==='wake'?'they were there the whole time':'these are the ones you missed','snake');for(const h of heads)if(!wake[h]){rouse(h);await wait(130)}await wait(1800);if(ok())return ending()}
 if(pos!==68&&ok())await afterTurn();shells();if(ok())busy=false}
-function reset(rig=true){EAT=0;for(const n in jaw)jaw[n]=0;script=rig?[...RIG]:[];run++;busy=false;pos=1;turn=0;for(const n in bulge)bulge[n]=-1;for(const n in jaw)jaw[n]=0;$('pin').style.opacity=1;for(const n in wake){cancelAnimationFrame(raf[n]);wake[n]=0}say('');jumps();mood('ok');pin();scatter();shells()}
+function reset(rig=true){EAT=0;for(const n in jaw)jaw[n]=0;for(const n in lunge){lunge[n]=0;chomp[n]=0}script=rig?[...RIG]:[];run++;busy=false;pos=1;turn=0;for(const n in bulge)bulge[n]=-1;for(const n in jaw)jaw[n]=0;$('pin').style.opacity=1;for(const n in wake){cancelAnimationFrame(raf[n]);wake[n]=0}say('');jumps();mood('ok');pin();scatter();shells()}
 if(0)$('who').onclick=()=>{const k=Object.keys(PIECE);KIND=k[(k.indexOf(KIND)+1)%k.length];$('who').textContent='counter: '+KIND;mood(MOOD);pin()};addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!busy&&!e.repeat){e.preventDefault();play()}});$('sh').onclick=$('mat').onclick=play;
 function tip(n){const[x,y]=at(n),t=`${n} · ${N[n]}`,g=say.g||(say.g=document.createElement('canvas').getContext('2d'));g.font='15px Jua';const w=g.measureText(t).width+24,top=y-C/2-34
 $('tip').innerHTML=`<rect x="${x-w/2}" y="${top}" width="${w}" height="28" rx="10" fill="${B}"/><path d="M${x-6} ${top+28}L${x+6} ${top+28}L${x} ${top+35}Z" fill="${B}"/><text x="${x}" y="${top+19}" text-anchor="middle" font-size="15" fill="#EAE0C7">${t}</text>`;$('tip').style.opacity=1
