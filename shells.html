@@ -80,7 +80,13 @@ for(let i=1;i<k;i++){const q=i/k,j=(rnd(n+i)-.5)*3,cx=mix(x1,x2,q),cy=mix(y1,y2,
 const rail=`M${x1+px} ${y1+py}L${x2+px} ${y2+py}M${x1-px} ${y1-py}L${x2-px} ${y2-py}`
 return `<g class="tap" data-n="${n}" fill="none" stroke-linecap="round"><path d="${rail}${r}" stroke="${B}" opacity=".2" stroke-width="5" transform="translate(2 3)"/><path d="${r}" stroke="#FFF3D6" stroke-width="4"/><path d="${rail}" stroke="#6B4128" stroke-width="5"/></g>`}
 const order=a=>a.slice().sort((p,q)=>wake[p]-wake[q])
-function jumps(){$('lad').innerHTML=order(feet).map(ladder).join('');$('snk').innerHTML=order(heads).filter(n=>n!==EAT).map(n=>snake(n,heads.indexOf(n))).join('');$('top').innerHTML=EAT?snake(EAT,heads.indexOf(EAT)):''}
+const CACHE={}
+function slot(k,parent){let c=CACHE[k];if(!c)c=CACHE[k]={el:document.createElementNS('http://www.w3.org/2000/svg','g'),h:null};if(c.el.parentNode!==parent)parent.appendChild(c.el);return c}
+function draw(c,h){if(h!==c.h){c.el.innerHTML=h;c.h=h}}
+// only redraw what changed, so sleeping snakes keep breathing
+function jumps(){for(const n of feet)draw(slot('l'+n,$('lad')),ladder(n))
+const hs=order(heads);for(const n of hs)draw(slot('s'+n,n===EAT?$('top'):$('snk')),snake(n,heads.indexOf(n)))
+const k=hs.join()+EAT;if(k!==jumps.k){jumps.k=k;for(const n of hs)if(n!==EAT&&$('snk').lastChild!==CACHE['s'+n].el)$('snk').appendChild(CACHE['s'+n].el)}}
 let pos=1,turn=0,busy=false,run=0,spots=[],up=[1,0,1,1,0,1],raf={}
 function rouse(n,to=1){cancelAnimationFrame(raf[n]);const a=wake[n],t0=performance.now();return new Promise(r=>{const f=now=>{const q=Math.min(1,(now-t0)/650),e=1+2.2*Math.pow(q-1,3)+1.2*Math.pow(q-1,2);wake[n]=mix(a,to,e);if(q<1)raf[n]=requestAnimationFrame(f);else{wake[n]=to;r()}jumps()};raf[n]=requestAnimationFrame(f)})}
 const SKINP='M0 -33C4 -22 15 -15 14 -2C13 8 6 12 0 12C-6 12 -13 8 -14 -2C-14 -12 -4 -18 0 -33Z',BOWL='M-21 5C-17 21 -9 22 0 22C9 22 17 21 21 5C10 11 -10 11 -21 5Z'
@@ -95,13 +101,11 @@ lit[n]=len;await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(u,v,1+.16*c,1-.14
 tween(700,q=>{lit[n]=len*(1-q);jumps()})}
 async function eat(n,to){const me=run,ok=()=>me===run,[hx,hy]=at(n),[tx,ty]=at(to)
 mood('scared');pin();say(N[n]+'... a snake','snake');await wait(350);if(!ok())return
-const sp=spine(n,1),dx=sp[0][0]-sp[3][0],dy=sp[0][1]-sp[3][1],dl=Math.hypot(dx,dy),fx=Math.min(Math.max(hx+dx/dl*36,X+14),X+9*C-14),fy=Math.min(Math.max(hy+dy/dl*36,Y+14),Y+8*C-14)
-tween(300,q=>{const e=q*q*(3-2*q);pin(mix(hx,fx,e),mix(hy,fy,e),1,1,Math.sin(q*Math.PI)*16)})
-EAT=n;await rouse(n);if(!ok())return
-await tween(500,q=>pin(fx,fy,1,1,0,Math.sin(q*Math.PI*6)*5));if(!ok())return
-await tween(200,q=>{jaw[n]=q;jumps()})
-await tween(260,q=>{const e=q*q;pin(mix(fx,hx+dx/dl*6,e),mix(fy,hy+dy/dl*6,e),1-.55*e,1-.55*e)});$('pin').style.opacity=0
-await tween(130,q=>{jaw[n]=1-q;jumps()});jaw[n]=0;say('')
+const sp=spine(n,1),dx=sp[0][0]-sp[3][0],dy=sp[0][1]-sp[3][1],dl=Math.hypot(dx,dy),px=hx+dx/dl*15,py=hy+dy/dl*15-6
+const r0=wake[n];tween(650,q=>{const e=1-Math.pow(1-q,3);pin(mix(hx,px,e),mix(hy,py,e),1,1,Math.sin(q*Math.PI)*10)});await rouse(n);if(!ok())return
+await tween(800,q=>pin(px,py,1,1,Math.abs(Math.sin(q*Math.PI*2))*4,Math.sin(q*Math.PI*4)*12*(1-q*.4)));if(!ok())return
+await tween(150,q=>pin(px,py,1+.14*q,1-.12*q))
+await tween(260,q=>{const e=q*q;pin(mix(px,hx,e),mix(py,hy,e),1.14*(1-e),.88*(1-e))});$('pin').style.opacity=0;say('')
 $('bd').animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(3px,-2px)'},{transform:'none'}],{duration:240})
 await wait(250);if(!ok())return
 await tween(1500,q=>{bulge[n]=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2;jumps()});bulge[n]=-1;EAT=0;jumps();if(!ok())return
@@ -118,7 +122,7 @@ const CARDS=[['lamp','diya','a little light','in the dark','#E4BC6C'],['bud','ka
 const fade=(el,a,b,d,delay=0)=>el.animate([{opacity:a},{opacity:b}],{duration:d,delay,fill:'forwards'})
 function payoff(){say('');const fall=Object.entries(S).reduce((t,[a,b])=>t+(a-b),0),climb=Object.entries(L).reduce((t,[a,b])=>t+(b-a),0)
 import('./dialog.js?v=17').then(({mountDialog})=>{const box=document.createElement('div');box.id='dialog';$('dialog').replaceWith(box)
-mountDialog(box,['[wobble]moksha![/wobble]',`you made it in ${turn} rolls`,"but here's the thing",`the [icon]img/snake.svg[/icon]snakes on this board\nfall [shake]${fall}[/shake] squares in total`,`the [icon]img/ladder.svg[/icon]ladders only climb [wobble]${climb}[/wobble]`,'and the longest [icon]img/snake.svg[/icon]snakes\nwait right near the top',{text:'because being good is harder.',slow:true}],
+mountDialog(box,['[icon]img/lotus.svg[/icon][wobble]moksha![/wobble]',`you made it in ${turn} rolls`,"but here's the thing",`the [icon]img/snake.svg[/icon]snakes on this board\nfall [shake]${fall}[/shake] squares in total`,`the [icon]img/ladder.svg[/icon]ladders only climb [wobble]${climb}[/wobble]`,'and the longest [icon]img/snake.svg[/icon]snakes\nwait right near the top',{text:'because being good is harder.',slow:true}],
 {bubbleColor:'#2E211B',choiceColor:'#3E2E26',textColor:'#EAE0C7',accent:'#C06225',highlight:'#55423A',hintColor:'#b0a282',askAudio:false,soundOn:true,volume:.7,sounds:{next:'sfx/ui/next.mp3',choose:'sfx/ui/choose.mp3',appear:'sfx/ui/appear.mp3',hover:'sfx/ui/hover.mp3'},
 onEnd:()=>{}})})}
 function deal(){const P=$('pick'),cards=[...P.querySelectorAll('[data-k]')],title=P.children[1];P.classList.add('done');title.setAttribute('opacity',0);cards.forEach(c=>c.setAttribute('opacity',0))
@@ -161,7 +165,7 @@ if(m==='happy'&&pos===68){const p=[-80,-48,-16,16,48,80];return leaf+p.map(a=>`<
 const C0='M0 -33C10 -23 13 -6 10 6C7 14 3 17 0 17C-3 17 -7 14 -10 6C-13 -6 -10 -23 0 -33Z',SL='M0 17C-12 16 -20 6 -19 -10C-10 -7 -3 2 0 17Z',SR='M0 17C12 16 20 6 19 -10C10 -7 3 2 0 17Z'
 return `${leaf}<g class="sway">${out(C0)}${out(SL)}${out(SR)}<path d="${C0}" fill="#F4A9BE"/><path d="M0 -27C4 -19 6 -8 5 2" fill="none" stroke="#FCD3DE" stroke-width="2.5" stroke-linecap="round"/><path d="${SL}" fill="#E27C9B"/><path d="${SR}" fill="#D96B8C"/></g>`},
 pawn:m=>`${out(PB)}${out(HEAD)}<path d="${PB}" fill="#C98A52"/><path d="M4 -11L6 -11C7 -5 12 5 15 20L8 20C7 6 6 -4 4 -11Z" fill="#A86E3E"/><path d="${COL}" fill="#9C6436"/><g class="sway"><path d="${HEAD}" fill="#DDA36A"/><path d="M5 -35A12 12 0 0 1 8 -15A13 13 0 0 0 5 -35Z" fill="#C98A52"/>${face(-23,.95,m)}</g>`}
-function mood(m){MOOD=m;$('pin').setAttribute('class',m);$('pin').innerHTML=`<ellipse cx="2" cy="22" rx="19" ry="5" fill="${B}" opacity=".28"/><g id="bod"><g transform="translate(0 3.3) scale(.85)">${PIECE[KIND](m)}</g></g>`}
+function mood(m){const key=KIND+m+(pos===68);if(mood.k===key&&$('bod'))return;mood.k=key;MOOD=m;$('pin').setAttribute('class',m);$('pin').innerHTML=`<ellipse cx="2" cy="22" rx="19" ry="5" fill="${B}" opacity=".28"/><g id="bod"><g transform="translate(0 3.3) scale(.85)">${PIECE[KIND](m)}</g></g>`}
 function pin(x,y,sx=1,sy=1,lift=0,rot=0){const p=x===undefined?at(pos):[x,y];$('pin').setAttribute('transform',`translate(${p[0]} ${p[1]+2})`);$('bod').setAttribute('transform',`translate(0 ${22-lift}) rotate(${rot}) scale(${sx} ${sy}) translate(0 -22)`)}
 const tween=(d,f)=>{const t0=performance.now(),me=run;return new Promise(r=>{const g=now=>{if(me!==run)return r();const q=Math.min(1,Math.max(0,(now-t0)/d));f(q);q<1?requestAnimationFrame(g):r()};requestAnimationFrame(g)})}
 const hop=(a,b,H=22,D=330,k=1)=>{const A=at(a),Z=at(b),dir=Math.sign(Z[0]-A[0])||0;return tween(D,q=>{let x=A[0],y=A[1],sx=1,sy=1,l=0,r=0
