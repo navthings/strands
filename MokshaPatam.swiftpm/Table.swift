@@ -14,7 +14,7 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
 
 // the whole board in paper. it just copies what the game is doing every frame
 @MainActor final class PaperBoard {
-    let root = Entity(), size: Float = 0.0007 // how big one step of the page is, in meters
+    let root = Entity(), size: Float = 0.0006 // how big one step of the page is, in meters
     private let game: Game, roller = Roller()
     private var tiles: [Entity] = [], ladderPapers: [PaperLadder] = [], snakePapers: [PaperSnake] = [], shells: [PaperShell] = []
     private let lotus = PaperLotus(), bubble = PaperBubble(), tip = PaperBubble(), mat = paperMat()
@@ -224,12 +224,15 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     enum Stage { case looking, found, placed, blocked }
     private(set) var stage = Stage.looking
     private(set) var ready = false
+    private(set) var help = "waking up the camera..."
     @ObservationIgnored let view = ARView(frame: .zero, cameraMode: pretend ? .nonAR : .ar, automaticallyConfigureSession: false)
     private let game: Game, board: PaperBoard
     private let stand = Entity() // the board, its light and its shadow
     @ObservationIgnored private var anchor = AnchorEntity(world: .zero)
     @ObservationIgnored private var updates: (any Cancellable)?
     @ObservationIgnored private var still = false
+    @ObservationIgnored private var started = Date.now
+    @ObservationIgnored private var helped = Date.distantPast
 
     init(_ game: Game) {
         self.game = game
@@ -259,6 +262,7 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
             look.planeDetection = .horizontal
             look.environmentTexturing = .automatic
             view.session.run(look)
+            started = .now
         }
         await board.build()
         ready = true
@@ -270,8 +274,22 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
 
     private func frame() {
         if stage == .looking || stage == .found { follow() }
+        if stage == .looking { explain() }
+        if stage == .placed, !pretend { settle() }
         game.tick(.now)
         board.update(still ? 0 : Date.now.timeIntervalSinceReferenceDate, facing: stand.orientation(relativeTo: nil).inverse * view.cameraTransform.rotation)
+    }
+
+    // say what it's waiting for, but don't flicker between messages
+    private func explain() {
+        if Date.now.timeIntervalSince(helped) < 1.5 { return }
+        let now = switch view.session.currentFrame?.camera.trackingState {
+        case nil, .notAvailable: "waking up the camera..."
+        case .limited(.excessiveMotion): "woah, slow down a bit"
+        case .limited(.insufficientFeatures): "it's hard to see here, is there more light?"
+        default: Date.now.timeIntervalSince(started) < 9 ? "point me at your table and move side to side, slowly" : "still looking... try getting closer, or put something on the table"
+        }
+        if now != help { help = now; helped = .now }
     }
 
     // before you put it down, the board slides along wherever you point
@@ -279,7 +297,10 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
         var to = SIMD3<Float>.zero, facing = turn(0, upward)
         if !pretend {
             let eye = view.cameraTransform.translation
-            guard let hit = view.raycast(from: CGPoint(x: view.bounds.midX, y: view.bounds.midY), allowing: .estimatedPlane, alignment: .horizontal).first else { return }
+            // a surface it's sure about if there is one, or else its best guess
+            let middle = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+            guard let hit = view.raycast(from: middle, allowing: .existingPlaneGeometry, alignment: .horizontal).first
+                ?? view.raycast(from: middle, allowing: .estimatedPlane, alignment: .horizontal).first else { return }
             let p = hit.worldTransform.columns.3
             to = SIMD3(p.x, p.y, p.z)
             if distance(to, eye) > 2.5 { return }
@@ -288,12 +309,23 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
         let first = stage == .looking && !stand.isEnabled
         stand.setPosition(first ? to : simd_mix(stand.position(relativeTo: nil), to, SIMD3(repeating: 0.2)), relativeTo: nil)
         stand.setOrientation(first ? facing : simd_slerp(stand.orientation(relativeTo: nil), facing, 0.2), relativeTo: nil)
+        stand.scale = simd_mix(first ? SIMD3(repeating: 0.7) : stand.scale, .one, SIMD3(repeating: 0.15)) // pops in
         stand.isEnabled = true
         if stage != .found { stage = .found }
     }
 
+    // the first guess at the table's height is often a bit off. look straight down through the board and ease onto the real one
+    private func settle() {
+        let p = stand.position(relativeTo: nil)
+        let down = ARRaycastQuery(origin: p + upward * 0.1, direction: -upward, allowing: .existingPlaneGeometry, alignment: .horizontal)
+        guard let hit = view.session.raycast(down).first else { return }
+        let off = hit.worldTransform.columns.3.y - p.y
+        if abs(off) > 0.0005, abs(off) < 0.08 { stand.setPosition(p + upward * off * 0.08, relativeTo: nil) }
+    }
+
     func place() -> Bool {
         if stage != .found || !ready { return false }
+        stand.scale = .one
         if !pretend { // pin it to the real world so it doesn't drift
             let pin = ARAnchor(transform: stand.transformMatrix(relativeTo: nil)), old = anchor
             view.session.add(anchor: pin)
@@ -337,6 +369,7 @@ struct TableView: View {
 
     var body: some View {
         ZStack {
+            if table == nil { note("waking up the camera...") }
             if let table {
                 Camera(view: table.view)
                 if table.stage == .placed {
@@ -344,7 +377,8 @@ struct TableView: View {
                 } else {
                     Color.clear.contentShape(.rect).onTapGesture { if table.place() { start() } }
                 }
-                if let hint = hint(table) { Note(text: hint, size: 24).allowsHitTesting(false).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 48) }
+                if table.stage == .looking { Searching(still: still).allowsHitTesting(false).transition(.opacity) }
+                if let hint = hint(table) { note(hint) }
                 Group {
                     if table.stage == .placed {
                         Button { table.move() } label: { Tag(text: "move it") }
@@ -357,19 +391,25 @@ struct TableView: View {
             }
         }
         .task {
+            try? await Task.sleep(for: .milliseconds(300)) // let the message show first
             let t = Table(game)
             table = t
             await t.start(still: still)
         }
+        .animation(.easeInOut(duration: 0.3), value: table?.stage)
         .onDisappear { table?.stop() }
+    }
+
+    private func note(_ text: String) -> some View {
+        Note(text: text, size: 24).allowsHitTesting(false).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 48)
     }
 
     private func hint(_ table: Table) -> String? {
         switch table.stage {
         case .placed: nil
         case .blocked: "the camera's off so i can't see your table. you can turn it on in settings"
-        case .looking: "point me at a table and move around a bit"
-        case .found: table.ready ? "tap to put the board down" : "cutting out the paper..."
+        case .looking: table.help
+        case .found: !table.ready ? "found it! cutting out the paper..." : game.started ? "tap to put it down" : "found it! tap to put the board down"
         }
     }
 
@@ -377,6 +417,39 @@ struct TableView: View {
         let view: ARView
         func makeUIView(context: Context) -> ARView { view }
         func updateUIView(_ view: ARView, context: Context) {}
+    }
+    // a paper ipad looking for a paper table, so you know how to move
+    private struct Searching: View {
+        let still: Bool
+        var body: some View {
+            TimelineView(.animation(paused: still)) { time in
+                Canvas { ctx, size in
+                    let way = still ? 0 : sin(time.date.timeIntervalSinceReferenceDate * 1.7), x = way * 75
+                    let c = ctx.moved(size.width / 2, size.height / 2, scale: 1.25)
+                    let table = Path(polygon: [CGPoint(x: -92, y: 22), CGPoint(x: 88, y: 20), CGPoint(x: 132, y: 78), CGPoint(x: -134, y: 80)])
+                    var legs = Path()
+                    for x in [-116.0, 114] { legs.line(x, 80, x * 0.97, 122) }
+                    for shape in [legs.outlined(13), table] {
+                        c.moved(3, 5).stroke(shape, ink, 12, 0.25)
+                        c.stroke(shape, 0xFFF8EA, 12)
+                        c.fill(shape, 0x9A6B45)
+                    }
+                    for row in 0..<3 { // the bits it's looking at light up
+                        for col in -4...4 {
+                            let spread = 21 + Double(row) * 4.5, px = Double(col) * spread, near = max(0, 1 - abs(px - x) / 62)
+                            c.dot(px, 34 + Double(row) * 16, 1.6 + near * 2, 0xF0C56B, 0.3 + near * 0.7)
+                        }
+                    }
+                    let pad = c.moved(x, -64, rotate: way * 7), edge = Path(roundedRect: CGRect(x: -56, y: -40, width: 112, height: 80), cornerRadius: 10, style: .circular)
+                    pad.moved(3, 5).stroke(edge, ink, 8, 0.25)
+                    pad.stroke(edge, 0xFFF8EA, 8)
+                    pad.fill(edge, ink)
+                    pad.fill(Path(roundedRect: CGRect(x: -49, y: -33, width: 98, height: 66), cornerRadius: 4, style: .circular), 0xA9C9BD)
+                    drawLotus(pad.moved(0, 2, scale: 0.62), .ok, 0, open: false)
+                }
+            }
+            .frame(width: 560, height: 360)
+        }
     }
     // a little scrap of paper
     private struct Tag: View {

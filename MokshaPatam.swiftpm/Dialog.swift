@@ -16,7 +16,9 @@ let intro = [
     Line(id: "india", text: "it actually comes from india!\nit was called [wobble]moksha patam[/wobble]"),
     Line(text: "every ladder was a [wobble]virtue[/wobble],\nevery snake was a [shake]vice[/shake]"),
     Line(text: "and on the old boards, the snakes\nwere wayy longer than the ladders"),
-    Line(text: "wanna play, [wobble]{{name}}[/wobble]?", choices: [("yeah, on screen", "end"), ("yeah, on my table (camera)", "table")]),
+    canTable
+        ? Line(text: "wanna play, [wobble]{{name}}[/wobble]?\nit's way cooler on a real table", choices: [("yeah, on my table (camera)", "table"), ("yeah, on screen", "end")])
+        : Line(text: "wanna play, [wobble]{{name}}[/wobble]?", choices: [("yeah, on screen", "end"), ("yeah, on my table (camera)", "table")]),
     Line(id: "table", text: "this one can't do the table bit\nso let's do on screen for now"),
 ]
 
