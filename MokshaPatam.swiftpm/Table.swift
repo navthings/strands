@@ -225,6 +225,7 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     enum Stage { case looking, found, placed, blocked }
     private(set) var stage = Stage.looking
     private(set) var ready = false
+    private(set) var solid = false
     private(set) var help = "waking up the camera..."
     @ObservationIgnored let view = ARView(frame: .zero, cameraMode: pretend ? .nonAR : .ar, automaticallyConfigureSession: false)
     private let game: Game, board: PaperBoard
@@ -235,9 +236,10 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     @ObservationIgnored private var started = Date.now
     @ObservationIgnored private var helped = Date.distantPast
     @ObservationIgnored private var height: Float? // of the table
-    @ObservationIgnored private var sure = false // it's a surface arkit found, not a guess
-    @ObservationIgnored private var off: Float = 0
-    @ObservationIgnored private var settling = false
+    @ObservationIgnored private var heights: [Float] = []
+    @ObservationIgnored private var measured = false // they're from a surface arkit found, not guesses
+    @ObservationIgnored private var sure = false
+    @ObservationIgnored private var found: Date?
 
     init(_ game: Game) {
         self.game = game
@@ -280,7 +282,7 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     private func frame() {
         if stage == .looking || stage == .found { follow() }
         if stage == .looking { explain() }
-        if stage == .placed, !pretend { settle() }
+        if stage == .placed, !sure { settle() }
         game.tick(.now)
         board.update(still ? 0 : Date.now.timeIntervalSinceReferenceDate, facing: stand.orientation(relativeTo: nil).inverse * view.cameraTransform.rotation)
     }
@@ -292,7 +294,7 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
         case nil, .notAvailable: "waking up the camera..."
         case .limited(.excessiveMotion): "woah, slow down a bit"
         case .limited(.insufficientFeatures): "it's hard to see here, is there more light?"
-        default: Date.now.timeIntervalSince(started) < 9 ? "point me at the edge of your table and move side to side, slowly" : "still looking... plain tables are hard to see, try putting something on it"
+        default: Date.now.timeIntervalSince(started) < 9 ? "point me at your table and move side to side, slowly" : "still looking... try getting the edge of the table in view"
         }
         if now != help { help = now; helped = .now }
     }
@@ -301,15 +303,23 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     private func follow() {
         let middle = CGPoint(x: view.bounds.midX, y: view.bounds.midY), eye = view.cameraTransform
         guard let aim = view.ray(through: middle) else { return }
-        if pretend { height = 0 } else if let real = view.raycast(from: middle, allowing: .existingPlaneGeometry, alignment: .horizontal).first {
-            let y = real.worldTransform.columns.3.y
-            height = height.map { abs($0 - y) > 0.1 ? y : $0 + (y - $0) * 0.15 } ?? y
+        if pretend {
+            height = 0
             sure = true
-        } else if !sure, Date.now.timeIntervalSince(started) > 3, let guess = view.raycast(from: middle, allowing: .estimatedPlane, alignment: .horizontal).first {
-            let y = guess.worldTransform.columns.3.y
-            height = height.map { $0 + (y - $0) * 0.15 } ?? y
+        } else if let real = view.raycast(from: middle, allowing: .existingPlaneGeometry, alignment: .horizontal).first {
+            sure = measure(real.worldTransform.columns.3.y, real: true)
+        } else if !measured {
+            // no real surface yet, so go with the middle of a few guesses
+            let guesses = [(0.0, 0.0), (-120, 0), (120, 0), (0, 90), (0, -90)].compactMap {
+                view.raycast(from: CGPoint(x: middle.x + $0.0, y: middle.y + $0.1), allowing: .estimatedPlane, alignment: .horizontal).first?.worldTransform.columns.3.y
+            }.sorted()
+            if !guesses.isEmpty { _ = measure(guesses[guesses.count / 2], real: false) }
         }
         guard let height else { return }
+        if found == nil { found = .now }
+        // only let you put it down once the height is right, so it never has to move after. don't make you wait forever though
+        let good = sure || Date.now.timeIntervalSince(found!) > 6
+        if good != solid { solid = good }
         // follow the line from the camera down to the table, but not off into the distance
         let flat = SIMD3(aim.direction.x, 0, aim.direction.z), drop = height - aim.origin.y
         let t = aim.direction.y < -0.01 && drop < 0 ? drop / aim.direction.y : .infinity
@@ -324,22 +334,27 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
         if stage != .found { stage = .found }
     }
 
-    // the table's height gets clearer as you look around. hold still unless it's properly wrong, then ease over once
+    // keeps the last bunch of heights. true once they all agree
+    private func measure(_ y: Float, real: Bool) -> Bool {
+        if real != measured { heights = [] } // don't mix guesses with the real thing
+        measured = real
+        heights = heights.suffix(39) + [y]
+        let sorted = heights.sorted()
+        height = sorted[sorted.count / 2]
+        return real && heights.count == 40 && sorted.last! - sorted.first! < 0.004
+    }
+
+    // if you put it down on a guess, move it once to where the table really is. after that it's locked
     private func settle() {
-        guard case .normal = view.session.currentFrame?.camera.trackingState else { return }
         let p = stand.position(relativeTo: nil)
         let down = ARRaycastQuery(origin: p + upward * 0.1, direction: -upward, allowing: .existingPlaneGeometry, alignment: .horizontal)
-        if let hit = view.session.raycast(down).first { off += (hit.worldTransform.columns.3.y - p.y - off) * 0.03 }
-        if abs(off) > 0.008 { settling = true } else if abs(off) < 0.001 { settling = false }
-        if settling, abs(off) < 0.08 {
-            let step = off * 0.04
-            stand.setPosition(p + upward * step, relativeTo: nil)
-            off -= step
-        }
+        guard let hit = view.session.raycast(down).first, measure(hit.worldTransform.columns.3.y, real: true), let height else { return }
+        stand.setPosition(SIMD3(p.x, p.y + (height - p.y) * 0.08, p.z), relativeTo: nil)
+        sure = abs(height - p.y) < 0.001
     }
 
     func place() -> Bool {
-        if stage != .found || !ready { return false }
+        if stage != .found || !ready || !solid { return false }
         stand.scale = .one
         if !pretend { // pin it to the real world so it doesn't drift
             let pin = ARAnchor(transform: stand.transformMatrix(relativeTo: nil)), old = anchor
@@ -350,7 +365,6 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
             anchor.addChild(stand)
             view.scene.removeAnchor(old)
         }
-        off = 0
         stage = .placed
         return true
     }
@@ -425,7 +439,7 @@ struct TableView: View {
         case .placed: nil
         case .blocked: "the camera's off so i can't see your table. you can turn it on in settings"
         case .looking: table.help
-        case .found: !table.ready ? "found it! cutting out the paper..." : game.started ? "tap to put it down" : "found it! tap to put the board down"
+        case .found: !table.ready ? "found it! cutting out the paper..." : !table.solid ? "found it! keep moving a little while i measure..." : game.started ? "tap to put it down" : "found it! tap to put the board down"
         }
     }
 
