@@ -34,6 +34,12 @@ extension Entity {
     @discardableResult func at(_ p: SIMD3<Float>) -> Self { position = p; return self }
     @discardableResult func up(_ height: Double) -> Self { at(SIMD3(0, Float(height), 0)) }
     @discardableResult func forward(_ z: Double) -> Self { at(SIMD3(0, 0, Float(z))) }
+    // doesn't cast a shadow
+    func flat() -> Self {
+        components.set(DynamicLightShadowComponent(castsShadow: false))
+        children.forEach { _ = $0.flat() }
+        return self
+    }
     var fade: Double {
         get { Double(components[OpacityComponent.self]?.opacity ?? 1) }
         set {
