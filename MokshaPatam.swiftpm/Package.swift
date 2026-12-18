@@ -15,7 +15,8 @@ let package = Package(
             appIcon: .placeholder(icon: .leaf),
             accentColor: .presetColor(.orange),
             supportedDeviceFamilies: [.pad, .mac],
-            supportedInterfaceOrientations: [.landscapeLeft, .landscapeRight]
+            supportedInterfaceOrientations: [.landscapeLeft, .landscapeRight],
+            capabilities: [.camera(purposeString: "to put the board on your table")]
         )
     ],
     targets: [

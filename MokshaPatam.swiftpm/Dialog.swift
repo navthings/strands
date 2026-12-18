@@ -17,7 +17,7 @@ let intro = [
     Line(text: "every ladder was a [wobble]virtue[/wobble],\nevery snake was a [shake]vice[/shake]"),
     Line(text: "and on the old boards, the snakes\nwere wayy longer than the ladders"),
     Line(text: "wanna play, [wobble]{{name}}[/wobble]?", choices: [("yeah, on screen", "end"), ("yeah, on my table (camera)", "table")]),
-    Line(id: "table", text: "ooo the table's coming soon\nso let's do on screen for now"),
+    Line(id: "table", text: "this one can't do the table bit\nso let's do on screen for now"),
 ]
 
 struct DialogView: View {
@@ -190,7 +190,9 @@ struct DialogView: View {
     private func choose(_ k: Int) {
         if !ready || gone { return }
         let to = line.choices[k].next
-        to == "end" ? leave() : go(to: intro.firstIndex { $0.id == to }!)
+        if to == "end" { return leave() }
+        if to == "table", canTable { return leave(to: .table) }
+        go(to: intro.firstIndex { $0.id == to }!)
     }
     private func saveName() {
         if !ready { return }
@@ -199,12 +201,12 @@ struct DialogView: View {
         focus = .keys
         go(to: i + 1)
     }
-    private func leave() {
+    private func leave(to screen: Screen = .game) {
         if gone { return }
         withAnimation(.easeIn(duration: 0.25)) { gone = true }
         Task {
             try? await Task.sleep(for: .milliseconds(450))
-            open(.game)
+            open(screen)
         }
     }
     private func key(_ press: KeyPress) -> KeyPress.Result {

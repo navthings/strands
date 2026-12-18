@@ -19,10 +19,10 @@ struct MokshaPatam: App {
     }
 }
 
-enum Screen { case intro, game, credits }
+enum Screen { case intro, game, table, credits }
 
 struct ContentView: View {
-    // "-test eat", "ladder" or "end" jumps into the game, like ?test= on the web
+    // "-test eat", "ladder" or "end" jumps into the game, like ?test= on the web. add "-table 1" for the table
     private let test = UserDefaults.standard.string(forKey: "test")
     @State private var screen = Screen.intro
     @State private var name = ""
@@ -32,9 +32,10 @@ struct ContentView: View {
             ZStack {
                 Dots()
                 Group {
-                    switch test == nil ? screen : .game {
+                    switch test == nil ? screen : UserDefaults.standard.bool(forKey: "table") ? .table : .game {
                     case .intro: DialogView(name: $name, open: open)
-                    case .game: GameView(name: name, test: test, open: open)
+                    case .game: GameView(name: name, test: test, onTable: false, open: open)
+                    case .table: GameView(name: name, test: test, onTable: true, open: open)
                     case .credits: CreditsView(open: open)
                     }
                 }
@@ -50,20 +51,38 @@ struct ContentView: View {
 }
 
 struct GameView: View {
-    let name: String, test: String?, open: (Screen) -> Void
+    let name: String, test: String?
+    @State var onTable: Bool
+    let open: (Screen) -> Void
     @State private var game = Game()
     @State private var ended = false
+    @State private var covered = false
 
     var body: some View {
         ZStack {
-            if UserDefaults.standard.bool(forKey: "table") { TableView(game: game) } else { BoardView(game: game).disabled(ended).accessibilityHidden(ended) }
+            Group {
+                if covered {
+                    Color(ink)
+                } else if onTable {
+                    TableView(game: game, start: start) { onTable = false }
+                } else {
+                    BoardView(game: game).onAppear(perform: start)
+                }
+            }
+            .disabled(ended).accessibilityHidden(ended)
             if ended { EndingView(name: name, climbed: game.climbed, fell: game.fell) { open(.credits) } }
         }
         .ignoresSafeArea()
-        .task {
-            game.onEnd = { ended = true }
-            await game.start(test: test)
+    }
+
+    private func start() {
+        if game.started { return }
+        game.started = true
+        game.onEnd = {
+            ended = true
+            game.after(3000) { covered = true } // the board's under water now, stop drawing it
         }
+        Task { await game.start(test: test) }
     }
 }
 

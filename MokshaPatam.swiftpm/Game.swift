@@ -56,7 +56,7 @@ struct Snake {
 
 @MainActor final class Game {
     // what the board draws
-    var pos = 1, mood = Mood.ok, pin = Pin(), pinOpacity = 1.0
+    var pos = 1, mood = Mood.ok, pin = Pin(), pinOpacity = 0.0
     var tiles = [Tile](repeating: Tile(opacity: 0), count: 72), picture: Image? // of all the squares
     var snake = Dictionary(uniqueKeysWithValues: heads.map { ($0, Snake()) })
     var ladder = Dictionary(uniqueKeysWithValues: feet.map { ($0, 0.0) })
@@ -67,7 +67,8 @@ struct Snake {
     var eating = 0
 
     var busy = true, turns = 0, climbed: [String] = [], fell: [String] = []
-    var onEnd = {}
+    var onEnd = {}, started = false
+    var roll: (([Cowrie], [Cowrie]) async -> [Cowrie])? // on the table the shells really roll
     // the first game is scripted so everyone sees the snake and gets home in 6 throws
     private var script = [6, 3, 5, 2, 2, 2]
     private var up = [true, false, true, true, false, true]
@@ -99,7 +100,6 @@ struct Snake {
     // the lotus pops in big, the board fills in behind it, then it hops onto square 1
     func start(test: String? = nil) async {
         let x = 400.0, y = 340.0, big = 2.9, home = at(1), length = 72 * 13 + 420.0
-        pinOpacity = 0
         await tween(620) { [self] q in
             pinOpacity = min(1, q * 3)
             pin = Pin(x: x, y: y, sx: big * pop(q), sy: big * pop(q))
@@ -361,6 +361,10 @@ struct Snake {
         let new = cowries
         cowries = old
         await tween(120) { [self] q in for i in 0..<6 { cowries[i].size = 1 - 0.1 * sin(q * .pi) } }
+        if let roll {
+            cowries = await roll(old, new)
+            return
+        }
 
         let throwing = (0..<6).map { i in
             (delay: Double(i) * 0.07, flips: Double(4 + (new[i].up != old[i].up ? 1 : 0) + (Bool.random() ? 2 : 0)), height: Double.random(in: 46...70), way: Bool.random() ? 1.0 : -1.0)

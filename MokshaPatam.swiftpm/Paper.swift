@@ -12,14 +12,17 @@ let across = SIMD3<Float>(1, 0, 0), upward = SIMD3<Float>(0, 1, 0), toYou = SIMD
 
 // how thick a piece is, and how high the layers of the board sit
 let sheet = 1.2, gap = 3.2
-let squareHeight = 8.0, boardTop = squareHeight + sheet
+let squareHeight = 8.0, boardTop = squareHeight + sheet, matTop = squareHeight + sheet
 
+@MainActor private var papers: [UInt32: PhysicallyBasedMaterial] = [:]
 @MainActor func paperColor(_ hex: UInt32) -> PhysicallyBasedMaterial {
+    if let m = papers[hex] { return m }
     var m = PhysicallyBasedMaterial()
     m.baseColor = .init(tint: UIColor(Color(hex)))
     m.roughness = 1.0
     m.specular = 0.1
     m.faceCulling = .none
+    papers[hex] = m
     return m
 }
 
@@ -40,7 +43,7 @@ extension Entity {
     }
 }
 
-// a drawing printed on the top of a piece
+// a drawing to print on a piece
 struct Print {
     let ink: PhysicallyBasedMaterial, area: CGRect
     @MainActor init(_ image: UIImage?, _ area: CGRect) {
@@ -50,40 +53,54 @@ struct Print {
         }
         (ink, self.area) = (m, area)
     }
-    // line the drawing up with the shape
-    @MainActor func wrap(_ mesh: MeshResource, _ big: Double) {
-        var contents = mesh.contents
-        contents.models = MeshModelCollection(contents.models.map { model in
-            var model = model
-            model.parts = MeshPartCollection(model.parts.map { part in
-                var part = part
-                part.textureCoordinates = MeshBuffer(part.positions.map {
-                    SIMD2(Float((Double($0.x) / big - area.minX) / area.width), Float(1 - (-Double($0.y) / big - area.minY) / area.height))
-                })
-                return part
-            })
-            return model
-        })
-        try? mesh.replace(with: contents)
+    // a little drawing on its own bit of paper
+    @MainActor init(_ area: CGRect, on color: UInt32, scale: Double = 8, _ draw: @escaping @MainActor (GraphicsContext) -> Void) {
+        let drawing = ImageRenderer(content: Canvas { ctx, _ in draw(ctx.moved(-area.minX, -area.minY)) }.frame(width: area.width, height: area.height).background(Color(color)))
+        drawing.scale = scale
+        self.init(drawing.uiImage, area)
     }
 }
 
 // cut a shape out of paper. it lies flat, or stands up facing you
-@MainActor func cut(_ shape: Path, _ color: UInt32, standing: Bool = false, print: Print? = nil) -> Entity {
+@MainActor func cut(_ shape: Path, _ color: UInt32, standing: Bool = false, print: Print? = nil, back: Print? = nil) -> Entity {
     let big = 20.0 // cut it 20 times bigger then shrink it, small shapes come out broken
     var o = MeshResource.ShapeExtrusionOptions()
     o.extrusionMethod = .linear(depth: Float((sheet - 0.44) * big))
     o.boundaryResolution = .uniformSegmentsPerSpan(segmentCount: 6)
     o.chamferRadius = Float(0.22 * big) // a slightly soft edge
     o.chamferResolution = .uniformSegmentsPerSpan(segmentCount: 2)
-    o.materialAssignment = .init(front: 0, back: 0, extrusion: 1, frontChamfer: 1, backChamfer: 1)
+    o.materialAssignment = .init(front: 0, back: 2, extrusion: 1, frontChamfer: 1, backChamfer: 1)
+
+    // it comes as lots of little meshes, which is slow to draw. glue them into a top, an edge and a back
+    var spots = [[SIMD3<Float>]](repeating: [], count: 3), normals = spots, corners = [[UInt32]](repeating: [], count: 3), drawing = [[SIMD2<Float>]](repeating: [], count: 3)
     // one mesh per loose bit, it drops some of them otherwise
-    let bits = shape.applying(CGAffineTransform(scaleX: big, y: -big)).cgPath.componentsSeparated().compactMap { try? MeshResource(extruding: Path($0), extrusionOptions: o) }
-    if let print { bits.forEach { print.wrap($0, big) } }
-    let piece = Entity(bits.map { ModelEntity(mesh: $0, materials: [print?.ink ?? paperColor(color), paperColor(lighter(color))]).forward(Double(-$0.bounds.min.z)) })
-    piece.scale = SIMD3(repeating: Float(1 / big))
-    if !standing { piece.orientation = turn(-90, across) }
-    return Entity([piece])
+    for bit in shape.applying(CGAffineTransform(scaleX: big, y: -big)).cgPath.componentsSeparated() {
+        guard let mesh = try? MeshResource(extruding: Path(bit), extrusionOptions: o) else { continue }
+        let low = mesh.bounds.min.z
+        for part in mesh.contents.models.flatMap(\.parts) {
+            let i = part.materialIndex
+            if i == 2, back == nil { continue } // nobody sees underneath
+            let first = UInt32(spots[i].count), area = (i == 2 ? back : print)?.area ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+            corners[i] += part.triangleIndices?.elements.map { $0 + first } ?? []
+            for (p, n) in zip(part.positions.elements, part.normals?.elements ?? []) {
+                let q = SIMD3(p.x, p.y, p.z - low) / Float(big), m = i == 2 ? -n : n // it thinks the back faces forward
+                spots[i].append(standing ? q : SIMD3(q.x, q.z, -q.y))
+                normals[i].append(standing ? m : SIMD3(m.x, m.z, -m.y))
+                drawing[i].append(SIMD2(Float((Double(q.x) - area.minX) / area.width), Float(1 - (-Double(q.y) - area.minY) / area.height)))
+            }
+        }
+    }
+    let pieces = (0..<3).filter { !spots[$0].isEmpty }.map { i in
+        var d = MeshDescriptor()
+        d.positions = .init(spots[i])
+        d.normals = .init(normals[i])
+        d.textureCoordinates = .init(drawing[i])
+        d.primitives = .triangles(corners[i])
+        d.materials = .allFaces(UInt32(i))
+        return d
+    }
+    guard let mesh = try? MeshResource.generate(from: pieces) else { return Entity() }
+    return ModelEntity(mesh: mesh, materials: [print?.ink ?? paperColor(color), paperColor(lighter(color))] + (back.map { [$0.ink] } ?? []))
 }
 private func lighter(_ hex: UInt32) -> UInt32 { // the cut edge
     func part(_ shift: UInt32) -> UInt32 { UInt32(mix(Double(hex >> shift & 255), 250, 0.2)) << shift }
@@ -134,8 +151,8 @@ extension Path {
 }
 
 @MainActor func paperMat() -> Entity {
-    let stitches = Path(roundedRect: mat.insetBy(dx: 9, dy: 9), cornerRadius: 9, style: .circular).outlined(2.4, dash: [8, 7])
-    return Entity([cut(matPaper.moved(-matX, -matY), 0x394A70), cut(stitches.moved(-matX, -matY), 0xF0C56B).up(2.2)]).at(spot(matX, matY, squareHeight))
+    let around = mat.insetBy(dx: -8, dy: -8).offsetBy(dx: -matX, dy: -matY)
+    return cut(matPaper.moved(-matX, -matY), 0x394A70, print: Print(around, on: 0x394A70, scale: 5) { drawStitches($0.moved(-matX, -matY)) }).at(spot(matX, matY, squareHeight))
 }
 
 // rungs on one layer, rails resting on them
@@ -177,85 +194,82 @@ extension Path {
     }
 }
 
-// a strip of flat paper that follows the snake's spine
+// a strip of flat paper that follows the snake's spine, with the stripes printed on
 private struct Ribbon {
-    var spots: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], corners: [UInt32] = []
+    var spots: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], corners: [UInt32] = [], colors: [UInt32] = []
 
-    private mutating func face(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ d: SIMD3<Float>, _ normal: SIMD3<Float>) {
+    private mutating func face(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ d: SIMD3<Float>, _ normal: SIMD3<Float>, _ color: UInt32 = 0) {
         let i = UInt32(spots.count)
         spots += [a, b, c, d]
         normals += [normal, normal, normal, normal]
         corners += [i, i + 1, i + 2, i, i + 2, i + 3]
+        colors += [color, color]
     }
     // left and right are the two edges of the strip
-    mutating func add(_ left: ArraySlice<SIMD3<Float>>, _ right: ArraySlice<SIMD3<Float>>, height: Double) {
-        let low = upward * Float(height), high = upward * Float(height + sheet)
-        for k in left.indices.dropLast() {
+    init(_ left: [SIMD3<Float>], _ right: [SIMD3<Float>]) {
+        let high = upward * Float(sheet)
+        for k in 0..<left.count - 1 {
             let a = left[k], b = left[k + 1], c = right[k + 1], d = right[k], out = normalize(a - d + SIMD3(0, 0, 0.0001))
-            face(a + high, b + high, c + high, d + high, upward)
-            face(a + low, b + low, b + high, a + high, out)
-            face(d + low, c + low, c + high, d + high, -out)
+            let striped = k >= 5 && k < left.count - 3 && (k - 5) % 6 < 2
+            face(a + high, b + high, c + high, d + high, upward, striped ? 1 : 0)
+            face(a, b, b + high, a + high, out)
+            face(d, c, c + high, d + high, -out)
         }
-        for (k, way) in [(left.startIndex, Float(-1)), (left.endIndex - 1, 1)] { // the two ends
-            let a = left[k], d = right[k], along = cross(normalize(a - d + SIMD3(0, 0, 0.0001)), upward) * way
-            face(a + low, d + low, d + high, a + high, along)
-        }
+        let a = left.last!, d = right.last!
+        face(a, d, d + high, a + high, cross(normalize(a - d + SIMD3(0, 0, 0.0001)), upward))
     }
-    @MainActor func show(_ piece: ModelEntity, _ color: PhysicallyBasedMaterial) {
+    @MainActor var mesh: MeshResource? {
         var d = MeshDescriptor()
         d.positions = .init(spots)
         d.normals = .init(normals)
         d.primitives = .triangles(corners)
-        if let mesh = try? MeshResource.generate(from: [d]) { piece.model = ModelComponent(mesh: mesh, materials: [color]) }
+        d.materials = .perFace(colors)
+        return try? .generate(from: [d])
     }
 }
 
-// body, stripes, head and eyes, each on its own layer
+// one strip of paper, with a face printed on the end
 @MainActor final class PaperSnake {
     let root = Entity(), n: Int
-    private let body = ModelEntity(), stripes = ModelEntity(), head = Entity(), awake: Entity, asleep: Entity, tongue: Entity, zs: [Entity]
-    private let colors: (UInt32, UInt32), bodyColor: PhysicallyBasedMaterial, stripeColor: PhysicallyBasedMaterial, layer: Double
-    private var shown: [Double] = []
+    private let body = ModelEntity(), head = Entity(), awake: Entity, asleep: Entity, tongue: Entity, zs: [Entity]
+    private let colors: [PhysicallyBasedMaterial], layer: Double
+    private var shown: [Double] = [], high = 0.0
 
     init(_ n: Int) {
         self.n = n
-        layer = Double(heads.firstIndex(of: n)!) * 1.6
-        colors = skins[heads.firstIndex(of: n)! % 5]
-        bodyColor = paperColor(colors.0)
-        stripeColor = paperColor(colors.1)
-        var lids = Path(), fork = Path()
-        for side in [1.0, -1.0] {
-            lids.move(to: CGPoint(x: 1.5, y: side * 6))
-            lids.addQuadCurve(to: CGPoint(x: 7.5, y: side * 6), control: CGPoint(x: 4.5, y: side * 9.4))
-        }
+        layer = Double(heads.firstIndex(of: n)!) * 0.7
+        let (skin, stripe) = skins[heads.firstIndex(of: n)! % 5]
+        colors = [paperColor(skin), paperColor(stripe)]
+        var fork = Path()
         fork.line(-8, 0, 0, 0)
         fork.line(0, 0, 4, -4)
         fork.line(0, 0, 4, 4)
         tongue = cut(fork.outlined(2.2), 0xC8402E)
-        asleep = cut(lids.outlined(1.8), 0xFFF8EA).up(2.2)
-        awake = Entity([1.0, -1.0].flatMap { side in [
-            cut(Path(dot: 4.2, x: 4, y: side * 6), 0xFFF8EA).up(2.2), cut(Path(dot: 2.1, x: 5.4, y: side * 6), ink).up(4),
-        ] } + [tongue])
+        func face(_ open: Bool) -> Entity {
+            cut(svg(snakeHead), skin, print: Print(CGRect(x: -20, y: -20, width: 40, height: 40), on: skin) { drawHead($0, skin, open: open) })
+        }
+        awake = Entity([face(true), tongue])
+        asleep = face(false)
         zs = [12.0, 9].map { cut(Path("z", size: $0, centered: true), 0x6B5A4C, standing: true) }
-        [cut(svg("M-9 -9C0 -14 16 -11 17 0C16 11 0 14 -9 9Z"), colors.0), asleep, awake].forEach { head.addChild($0) }
-        ([body, stripes, head] + zs).forEach { root.addChild($0) }
+        [asleep, awake].forEach { head.addChild($0) }
+        ([body, head] + zs).forEach { root.addChild($0) }
     }
 
     func update(_ game: Game, _ time: Double, facing: simd_quatf) {
-        let s = game.snake[n]!, t = min(1, s.awake), pose = game.snakePose(n, time), home = at(n)
-        // when it wakes up it slides out above everything else
-        root.position = spot(home.x, home.y, boardTop + 1.5 + max(0, t) * (8 + layer) + s.peek * 2)
+        let s = game.snake[n]!, t = clamp(s.awake), pose = game.snakePose(n, time), home = at(n)
+        // when it wakes up it slides over the ladders, and over you when it eats you
+        high += ((game.eating == n ? 17 : 1.5 + t * (4 + layer)) - high) * 0.2
+        root.position = spot(home.x, home.y, boardTop + high + s.peek * 2)
         let now = [s.awake, s.lunge, s.bulge]
         if now != shown { shown = now; fold(pose.spine) }
         let b = pose.open ? 1 : Float(1 + 0.05 * wave(time + Double(n) * 0.37, 2.8)) // breathing
         body.scale = SIMD3(b, 1, b)
-        stripes.scale = body.scale
-        head.position = SIMD3(Float(pose.x - home.x) * b, Float(2 + 2.2 + s.peek * 2), Float(pose.y - home.y) * b)
+        head.position = SIMD3(Float(pose.x - home.x) * b, 0.2, Float(pose.y - home.y) * b)
         head.orientation = turn(-pose.angle, upward)
         head.scale = SIMD3(Float(pose.size), 1, Float(pose.size))
         awake.isEnabled = pose.open
         asleep.isEnabled = !pose.open
-        tongue.position = SIMD3(Float(15 + pose.tongue), -1, 0)
+        tongue.position = SIMD3(Float(15 + pose.tongue), -0.2, 0)
         for (i, z) in zs.enumerated() {
             let q = ((time + Double(n) * 0.5 + Double(i) * 1.2) / 2.4).truncatingRemainder(dividingBy: 1)
             z.fade = pose.open || time == 0 ? 0 : q < 0.25 ? q * 3 : 1 - q
@@ -273,11 +287,7 @@ private struct Ribbon {
             left.append(middle + out)
             right.append(middle - out)
         }
-        var skin = Ribbon(), bands = Ribbon()
-        skin.add(left[...], right[...], height: 0)
-        for k in stride(from: 5, to: p.count - 3, by: 6) { bands.add(left[k...k + 2], right[k...k + 2], height: 2) }
-        skin.show(body, bodyColor)
-        bands.show(stripes, stripeColor)
+        if let mesh = Ribbon(left, right).mesh { body.model = ModelComponent(mesh: mesh, materials: colors) }
     }
 }
 
@@ -286,14 +296,12 @@ private struct Ribbon {
 @MainActor final class PaperLotus {
     let root = Entity()
     private let card = Entity(), bud: Entity, flower: Entity
-    private var open = 0.0
+    private var open = 0.0, high = 5.0
 
     init() {
         func side(_ shapes: [Path], open: Bool) -> Entity {
-            let area = CGRect(x: -48, y: -52, width: 96, height: 96)
-            let drawing = ImageRenderer(content: Canvas { ctx, _ in drawLotus(ctx.moved(48, 52), .ok, 0, open: open) }.frame(width: 96, height: 96).background(Color(0xFFF8EA)))
-            drawing.scale = 8
-            return cut(shapes.reduce(Path()) { $0.union($1) }.fatter(7), 0xFFF8EA, print: Print(drawing.uiImage, area))
+            let print = Print(CGRect(x: -48, y: -52, width: 96, height: 96), on: 0xFFF8EA) { drawLotus($0, .ok, 0, open: open) }
+            return cut(shapes.reduce(Path()) { $0.union($1) }.fatter(7), 0xFFF8EA, print: print)
         }
         let leaves = [Lotus.leafL, Lotus.leafR].map(svg)
         let petals = [-80.0, -48, -16, 16, 48, 80].map { svg(Lotus.petal).moved(0, -6).applying(CGAffineTransform(rotationAngle: $0 * .pi / 180)).moved(0, 6) }
@@ -305,11 +313,13 @@ private struct Ribbon {
     }
 
     func update(_ game: Game, _ time: Double) {
+        // stay on top of any snake that's awake
+        high += ((game.snake.values.contains { $0.awake > 0.05 } ? 14 : 5) - high) * 0.15
         let p = game.pin, size = 0.85, scared = game.mood == .scared, breath = scared ? 0 : (wave(time, 2.8) - 0.5) * 0.04
         open += ((game.mood == .happy && game.pos == moksha ? 1 : 0) - open) * 0.07
         // it squashes towards the bottom of the flower, like the flat one
         let wide = p.sx * (1 + breath), tall = p.sy * (1 - breath)
-        root.position = spot(p.x + (scared ? sin(time * 45) * 1.5 : 0), p.y + 24 - 18.7 * tall, boardTop + 4 + p.lift + 26 * sin(open * .pi))
+        root.position = spot(p.x + (scared ? sin(time * 45) * 1.5 : 0), p.y + 24 - 18.7 * tall, boardTop + high + p.lift + 26 * sin(open * .pi))
         root.orientation = turn(-p.turn, upward)
         root.scale = SIMD3(Float(wide * size), Float(size), Float(tall * size))
         root.fade = game.pinOpacity
@@ -319,27 +329,27 @@ private struct Ribbon {
     }
 }
 
-// two faces back to back, with their details held off them
+// one piece of paper, printed on both sides
 @MainActor final class PaperShell {
     let root = Entity()
-    private let shell: Entity, glow: Entity
+    private let shell: Entity, glowing: Entity
 
     init() {
+        func face(_ up: Bool, on color: UInt32) -> Print { Print(CGRect(x: -40, y: -40, width: 80, height: 80), on: color) { drawShell($0, up: up) } }
         let outline = svg(Shell.outline)
-        let mouth = Entity([cut(outline, 0xFFF3DC).up(0.2), cut(svg(Shell.shade), 0xF3D3B0).up(2.4), cut(svg(Shell.mouth), 0x7C3325).up(2.4), cut(Shell.teeth.outlined(2.3), 0xFFF3DC).up(4.6)])
-        let spots = Shell.spots.reduce(Path()) { $0.union(Path(dot: $1.2, x: $1.0, y: $1.1)) }
-        let back = Entity([cut(outline, 0xE2A35C).up(0.2), cut(svg(Shell.back), 0xB96A35).up(2.4), cut(svg(Shell.shine).outlined(3), 0xFFE9C4).up(2.4), cut(spots, 0xF6CF8F).up(4.6)])
-        back.orientation = turn(180, toYou)
-        glow = cut(outline.fatter(9), 0xF08A2C).up(-sheet / 2)
-        shell = Entity([mouth, back, glow])
-        shell.scale = SIMD3(repeating: 0.84)
-        root.addChild(shell)
+        shell = cut(outline, 0xFFF3DC, print: face(true, on: 0xFFF3DC), back: face(false, on: 0xE2A35C)).up(-sheet / 2)
+        glowing = cut(outline.fatter(9), 0xF08A2C, print: face(true, on: 0xF08A2C)).up(-sheet / 2)
+        let both = Entity([shell, glowing])
+        both.scale = SIMD3(0.84, 1, 0.84)
+        root.addChild(both)
     }
     func update(_ c: Cowrie) {
-        root.position = spot(c.x, c.y, squareHeight + sheet + 7 + c.lift)
-        root.orientation = turn(-c.turn, upward) * turn((c.up ? 0 : 180) + acos(clamp(abs(c.flip))) * 180 / .pi, toYou)
-        root.scale = SIMD3(repeating: Float(c.size))
-        glow.isEnabled = c.lit
+        root.transform = PaperShell.lying(c)
+        shell.isEnabled = !c.lit
+        glowing.isEnabled = c.lit
+    }
+    static func lying(_ c: Cowrie) -> Transform {
+        Transform(scale: SIMD3(repeating: Float(c.size)), rotation: turn(-c.turn, upward) * turn(c.up ? 0 : 180, toYou), translation: spot(c.x, c.y, matTop + 4.5))
     }
 }
 
@@ -354,8 +364,8 @@ private struct Ribbon {
             let w = textWidth(s, 24) / 2 + 20
             let card = Path(polygon: [CGPoint(x: -w, y: -50), CGPoint(x: -w * 0.4, y: -54), CGPoint(x: w * 0.4, y: -52), CGPoint(x: w, y: -49), CGPoint(x: w + 2, y: -30), CGPoint(x: w - 1, y: -14),
                                       CGPoint(x: 10, y: -11), CGPoint(x: 0, y: 2), CGPoint(x: -10, y: -11), CGPoint(x: -w + 1, y: -13), CGPoint(x: -w - 2, y: -30)])
-            root.addChild(cut(card.fatter(6), ink, standing: true))
-            root.addChild(cut(Path(s, size: 24, centered: true).moved(0, -24), cream, standing: true).forward(gap))
+            let print = Print(CGRect(x: -w - 8, y: -62, width: w * 2 + 16, height: 72), on: ink, scale: 6) { $0.text(s, 0, -24, 24, cream, centered: true) }
+            root.addChild(cut(card.fatter(6), ink, standing: true, print: print))
         }
         root.position = p
         root.orientation = facing

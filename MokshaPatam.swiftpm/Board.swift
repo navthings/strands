@@ -2,7 +2,6 @@ import SwiftUI
 
 struct BoardView: View {
     let game: Game
-    @State private var pressed = false
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.displayScale) private var pixels
 
@@ -17,21 +16,33 @@ struct BoardView: View {
                 }
             }
             .onChange(of: scale * pixels, initial: true) { game.takePicture(scale * pixels) }
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { touch in
-                    if !pressed, onMat(touch.startLocation, corner, scale) { game.squish() }
-                    pressed = true
-                }
-                .onEnded { touch in
-                    pressed = false
-                    if hypot(touch.translation.width, touch.translation.height) > 20 { return }
-                    if onMat(touch.location, corner, scale) {
-                        Task { await game.play() }
-                    } else if let n = square(at: onPage(touch.location, corner, scale)) {
-                        game.showTip(n)
-                    }
-                })
+            .modifier(Taps(game: game) { CGPoint(x: ($0.x - corner.x) / scale, y: ($0.y - corner.y) / scale) })
         }
+        .accessibilityElement()
+        .accessibilityLabel("Paper-cut board with sleeping snakes")
+    }
+}
+
+// tap the mat to throw, tap a square for its name. the table uses this too
+struct Taps: ViewModifier {
+    let game: Game, onPage: (CGPoint) -> CGPoint?
+    @State private var pressed = false
+
+    func body(content: Content) -> some View {
+        content.gesture(DragGesture(minimumDistance: 0)
+            .onChanged { touch in
+                if !pressed, onMat(touch.startLocation) { game.squish() }
+                pressed = true
+            }
+            .onEnded { touch in
+                pressed = false
+                if hypot(touch.translation.width, touch.translation.height) > 20 { return }
+                if onMat(touch.location) {
+                    Task { await game.play() }
+                } else if let p = onPage(touch.location), let n = square(at: p) {
+                    game.showTip(n)
+                }
+            })
         .background {
             Group {
                 Button("throw", action: throwShells).keyboardShortcut(.space, modifiers: [])
@@ -39,20 +50,13 @@ struct BoardView: View {
             }
             .opacity(0)
         }
-        .accessibilityElement()
-        .accessibilityLabel("Paper-cut board with sleeping snakes")
     }
 
     private func throwShells() {
         game.squish()
         Task { await game.play() }
     }
-    private func onPage(_ p: CGPoint, _ corner: CGPoint, _ scale: Double) -> CGPoint {
-        CGPoint(x: (p.x - corner.x) / scale, y: (p.y - corner.y) / scale)
-    }
-    private func onMat(_ p: CGPoint, _ corner: CGPoint, _ scale: Double) -> Bool {
-        mat.contains(onPage(p, corner, scale))
-    }
+    private func onMat(_ p: CGPoint) -> Bool { onPage(p).map(mat.contains) ?? false }
 }
 
 // shapes that never change
@@ -167,18 +171,7 @@ extension Game {
             fork.line(15 + tongue, 0, 19 + tongue, 4)
             head.stroke(fork, 0xC8402E, 2.2)
         }
-        head.fill("M-9 -9C0 -14 16 -11 17 0C16 11 0 14 -9 9Z", skin)
-        for side in [1.0, -1.0] {
-            if open {
-                head.dot(4, side * 6, 4.2, 0xFFF8EA)
-                head.dot(5.4, side * 6, 2.1, ink)
-            } else {
-                var lid = Path()
-                lid.move(to: CGPoint(x: 1.5, y: side * 6))
-                lid.addQuadCurve(to: CGPoint(x: 7.5, y: side * 6), control: CGPoint(x: 4.5, y: side * 9.4))
-                head.stroke(lid, 0xFFF8EA, 1.8)
-            }
-        }
+        drawHead(head, skin, open: open)
         if open || time == 0 { return }
         for (size, delay) in [(12.0, 0.0), (9.0, 1.2)] { // zzz
             let q = ((time + Double(n) * 0.5 + delay) / 2.4).truncatingRemainder(dividingBy: 1)
@@ -189,8 +182,7 @@ extension Game {
     private func drawMat(_ ctx: GraphicsContext) {
         ctx.moved(3, 4).fill(matPaper, ink, 0.18)
         ctx.fill(matPaper, 0x394A70)
-        ctx.stroke(Path(roundedRect: mat.insetBy(dx: 9, dy: 9), cornerRadius: 9, style: .circular), with: .color(Color(0xF0C56B)),
-                   style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [8, 7]))
+        drawStitches(ctx)
     }
 
     private func drawCowrie(_ ctx: GraphicsContext, _ c: Cowrie) {
@@ -201,17 +193,7 @@ extension Game {
             s.fill(Shell.outline, 0xF08A2C)
             s.stroke(svg(Shell.outline), 0xF08A2C, 9)
         }
-        if c.up {
-            s.fill(Shell.outline, 0xFFF3DC)
-            s.fill(Shell.shade, 0xF3D3B0)
-            s.fill(Shell.mouth, 0x7C3325)
-            s.stroke(Shell.teeth, 0xFFF3DC, 2.3)
-        } else {
-            s.fill(Shell.outline, 0xE2A35C)
-            s.fill(Shell.back, 0xB96A35)
-            for (x, y, r) in Shell.spots { s.dot(x, y, r, 0xF6CF8F) }
-            s.stroke(svg(Shell.shine), 0xFFE9C4, 3)
-        }
+        drawShell(s, up: c.up)
     }
 
     private func drawPuff(_ ctx: GraphicsContext, _ p: Puff) {
@@ -252,6 +234,41 @@ extension Game {
 
 // goes 0 to 1 and back, slow at the ends
 func wave(_ time: Double, _ length: Double) -> Double { (1 - cos(2 * .pi * time / length)) / 2 }
+
+@MainActor func drawStitches(_ ctx: GraphicsContext) {
+    ctx.stroke(Path(roundedRect: mat.insetBy(dx: 9, dy: 9), cornerRadius: 9, style: .circular), with: .color(Color(0xF0C56B)),
+               style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [8, 7]))
+}
+
+let snakeHead = "M-9 -9C0 -14 16 -11 17 0C16 11 0 14 -9 9Z"
+@MainActor func drawHead(_ ctx: GraphicsContext, _ skin: UInt32, open: Bool) {
+    ctx.fill(snakeHead, skin)
+    for side in [1.0, -1.0] {
+        if open {
+            ctx.dot(4, side * 6, 4.2, 0xFFF8EA)
+            ctx.dot(5.4, side * 6, 2.1, ink)
+        } else {
+            var lid = Path()
+            lid.move(to: CGPoint(x: 1.5, y: side * 6))
+            lid.addQuadCurve(to: CGPoint(x: 7.5, y: side * 6), control: CGPoint(x: 4.5, y: side * 9.4))
+            ctx.stroke(lid, 0xFFF8EA, 1.8)
+        }
+    }
+}
+
+@MainActor func drawShell(_ ctx: GraphicsContext, up: Bool) {
+    if up {
+        ctx.fill(Shell.outline, 0xFFF3DC)
+        ctx.fill(Shell.shade, 0xF3D3B0)
+        ctx.fill(Shell.mouth, 0x7C3325)
+        ctx.stroke(Shell.teeth, 0xFFF3DC, 2.3)
+    } else {
+        ctx.fill(Shell.outline, 0xE2A35C)
+        ctx.fill(Shell.back, 0xB96A35)
+        for (x, y, r) in Shell.spots { ctx.dot(x, y, r, 0xF6CF8F) }
+        ctx.stroke(svg(Shell.shine), 0xFFE9C4, 3)
+    }
+}
 
 @MainActor func drawLotus(_ ctx: GraphicsContext, _ mood: Mood, _ time: Double, open: Bool) {
     func sticker(_ c: GraphicsContext, _ d: String) { // cream outline, like a cut out
