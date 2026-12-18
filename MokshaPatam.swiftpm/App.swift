@@ -56,7 +56,7 @@ struct GameView: View {
 
     var body: some View {
         ZStack {
-            BoardView(game: game).disabled(ended).accessibilityHidden(ended)
+            if UserDefaults.standard.bool(forKey: "table") { TableView(game: game) } else { BoardView(game: game).disabled(ended).accessibilityHidden(ended) }
             if ended { EndingView(name: name, climbed: game.climbed, fell: game.fell) { open(.credits) } }
         }
         .ignoresSafeArea()

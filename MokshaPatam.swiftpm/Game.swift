@@ -445,4 +445,44 @@ struct Snake {
                          mix(4.6 * (1 - k * 0.55), 9.5 * pow(1 - k, 0.5) + 1.3, t))
         }
     }
+
+    // folded up in its square, then it swings round to face where it goes and slides out
+    func ladderPose(_ n: Int) -> (x: Double, y: Double, angle: Double, swing: Double, grown: Double, half: Double, rungs: [(d: Double, w: Double, wonk: Double)]) {
+        let q = ladder[n]!, a = at(n), b = at(ladders[n]!), length = hypot(b.x - a.x, b.y - a.y)
+        let swing = smooth(clamp(q / 0.55)), s = pow(clamp((q - 0.2) / 0.8), 1.4) - 1
+        let slide = 1 + 1.7 * s * s * s + 0.7 * s * s // goes a tiny bit too far, then settles
+        let angle = mix(atan2(-39, 4), atan2(b.y - a.y, b.x - a.x), swing), grown = mix(39, length, slide)
+        let count = Int((length / 17).rounded()), gap = mix(13, length / Double(count), swing)
+        let rungs = (1..<count).map { i in
+            let d = Double(i) * gap, w = easeOut(clamp((grown - d) / 13))
+            return (d, w, (rnd(Double(n + i)) - 0.5) * 3 * w)
+        }
+        return (a.x + 13 * (1 - swing), a.y + 25 * (1 - swing), angle, swing, grown, mix(8, 10, swing), rungs.filter { $0.1 > 0.05 })
+    }
+
+    // where the body and head are right now
+    func snakePose(_ n: Int, _ time: Double) -> (spine: [SIMD3<Double>], open: Bool, x: Double, y: Double, angle: Double, size: Double, tongue: Double) {
+        let s = snake[n]!, t = s.awake, peek = s.peek
+        var p = spine(n, t)
+        let last = Double(p.count - 1)
+        if s.lunge != 0 {
+            let ux = p[0].x - p[3].x, uy = p[0].y - p[3].y, ul = max(hypot(ux, uy), 0.001)
+            for k in p.indices {
+                let f = pow(max(0, 1 - Double(k) / (Double(p.count) * 0.45)), 2) * s.lunge * s.reach
+                p[k].x += ux / ul * f
+                p[k].y += uy / ul * f
+            }
+        }
+        if s.bulge >= 0 {
+            for k in p.indices {
+                let d = Double(k) / last - s.bulge
+                p[k].z *= 1 + 0.95 * min(1, s.bulge / 0.15, (1 - s.bulge) / 0.15) * exp(-d * d / 0.012)
+            }
+        }
+        let y = p[0].y - peek * 5 * (1 - t)
+        return (p, t > 0.5 || peek > 0.4, p[0].x, y,
+                atan2(y - p[3].y, p[0].x - p[3].x) * 180 / .pi + peek * (1 - t) * 16 * sin(time * 2.6 + Double(n)),
+                (mix(0.8, 1.12, t) + peek * 0.12) * (1 + abs(s.chomp) * 0.12),
+                peek > 0.4 && t < 0.5 ? 2 + 7 * pow(abs(sin(time * 9 + Double(n))), 3) : 8)
+    }
 }

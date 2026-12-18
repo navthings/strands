@@ -84,10 +84,11 @@ extension Game {
     }
 
     // drawing 72 squares every frame is slow, so draw them once and reuse the picture
-    func takePicture(_ scale: Double) {
+    func takePicture(_ scale: Double) { picture = printSquares(scale).map { Image(uiImage: $0) } }
+    func printSquares(_ scale: Double) -> UIImage? {
         let squares = ImageRenderer(content: Canvas { [self] ctx, _ in for n in 1...72 { drawTile(ctx, n) } }.frame(width: page.width, height: page.height))
         squares.scale = scale
-        picture = squares.uiImage.map { Image(uiImage: $0) }
+        return squares.uiImage
     }
 
     private func drawTiles(_ ctx: GraphicsContext) {
@@ -116,23 +117,14 @@ extension Game {
         c.text("\(n)", p.x - 27, p.y - 15, 14, home ? 0xFBF3E2 : ink, home ? 1 : 0.75)
     }
 
-    // folded up in its square, then it swings round to face where it goes and slides out
     private func drawLadder(_ ctx: GraphicsContext, _ n: Int) {
-        let q = ladder[n]!, a = at(n), b = at(ladders[n]!), length = hypot(b.x - a.x, b.y - a.y)
-        let swing = smooth(clamp(q / 0.55)), s = pow(clamp((q - 0.2) / 0.8), 1.4) - 1
-        let slide = 1 + 1.7 * s * s * s + 0.7 * s * s // goes a tiny bit too far, then settles
-        let angle = mix(atan2(-39, 4), atan2(b.y - a.y, b.x - a.x), swing), ux = cos(angle), uy = sin(angle)
-        let x = a.x + 13 * (1 - swing), y = a.y + 25 * (1 - swing), grown = mix(39, length, slide)
-        let half = mix(8, 10, swing), px = -uy * half, py = ux * half
-        let count = Int((length / 17).rounded()), gap = mix(13, length / Double(count), swing)
+        let l = ladderPose(n), ux = cos(l.angle), uy = sin(l.angle), px = -uy * l.half, py = ux * l.half
         var rails = Path(), rungs = Path()
-        for i in 1..<count {
-            let d = Double(i) * gap, w = easeOut(clamp((grown - d) / 13)), wonk = (rnd(Double(n + i)) - 0.5) * 3 * w
-            if w < 0.05 { break }
-            rungs.line(x + ux * d + px * w, y + uy * d + py * w + wonk, x + ux * d - px * w, y + uy * d - py * w - wonk)
+        for (d, w, wonk) in l.rungs {
+            rungs.line(l.x + ux * d + px * w, l.y + uy * d + py * w + wonk, l.x + ux * d - px * w, l.y + uy * d - py * w - wonk)
         }
-        rails.line(x + px, y + py, x + ux * grown + px, y + uy * grown + py)
-        rails.line(x - px, y - py, x + ux * grown - px, y + uy * grown - py)
+        rails.line(l.x + px, l.y + py, l.x + ux * l.grown + px, l.y + uy * l.grown + py)
+        rails.line(l.x - px, l.y - py, l.x + ux * l.grown - px, l.y + uy * l.grown - py)
         var both = rails
         both.addPath(rungs)
         ctx.moved(2, 3).stroke(both, ink, 5, 0.2)
@@ -141,23 +133,7 @@ extension Game {
     }
 
     private func drawSnake(_ ctx: GraphicsContext, _ n: Int, _ time: Double) {
-        let s = snake[n]!, t = s.awake, (skin, stripe) = skins[heads.firstIndex(of: n)! % 5]
-        var p = spine(n, t)
-        let last = Double(p.count - 1)
-        if s.lunge != 0 {
-            let ux = p[0].x - p[3].x, uy = p[0].y - p[3].y, ul = max(hypot(ux, uy), 0.001)
-            for k in p.indices {
-                let f = pow(max(0, 1 - Double(k) / (Double(p.count) * 0.45)), 2) * s.lunge * s.reach
-                p[k].x += ux / ul * f
-                p[k].y += uy / ul * f
-            }
-        }
-        if s.bulge >= 0 {
-            for k in p.indices {
-                let d = Double(k) / last - s.bulge
-                p[k].z *= 1 + 0.95 * min(1, s.bulge / 0.15, (1 - s.bulge) / 0.15) * exp(-d * d / 0.012)
-            }
-        }
+        let (skin, stripe) = skins[heads.firstIndex(of: n)! % 5], s = snakePose(n, time), p = s.spine, open = s.open
         // the two sides of the body
         var left: [CGPoint] = [], right: [CGPoint] = []
         for k in p.indices {
@@ -172,11 +148,6 @@ extension Game {
             stripes.addPath(Path(polygon: [left[k], left[k + 1], left[k + 2], right[k + 2], right[k + 1], right[k]]))
         }
 
-        let peek = s.peek, open = t > 0.5 || peek > 0.4
-        let hx = p[0].x, hy = p[0].y - peek * 5 * (1 - t)
-        let angle = atan2(hy - p[3].y, hx - p[3].x) * 180 / .pi + peek * (1 - t) * 16 * sin(time * 2.6 + Double(n))
-        let size = (mix(0.8, 1.12, t) + peek * 0.12) * (1 + abs(s.chomp) * 0.12)
-
         var c = ctx
         if !open { // breathing
             let box = body.boundingRect.union(body.boundingRect.offsetBy(dx: 2, dy: 3)), b = 1 + 0.05 * wave(time + Double(n) * 0.37, 2.8)
@@ -187,9 +158,9 @@ extension Game {
         c.stroke(body, skin, 1.5)
         c.fill(stripes, stripe)
 
-        let head = c.moved(hx, hy, rotate: angle, scale: size)
+        let head = c.moved(s.x, s.y, rotate: s.angle, scale: s.size)
         if open {
-            let tongue = peek > 0.4 && t < 0.5 ? 2 + 7 * pow(abs(sin(time * 9 + Double(n))), 3) : 8
+            let tongue = s.tongue
             var fork = Path()
             fork.line(15, 0, 15 + tongue, 0)
             fork.line(15 + tongue, 0, 19 + tongue, -4)
