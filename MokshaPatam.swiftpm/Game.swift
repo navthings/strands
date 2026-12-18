@@ -47,7 +47,7 @@ struct Bubble {
 struct Puff {
     var x: Double, y: Double, angle: Double, r: Double, color: UInt32, t = 0.0
 }
-struct Tile {
+struct Tile: Equatable {
     var sx = 1.0, sy = 1.0, dy = 0.0, opacity = 1.0
 }
 struct Snake {
@@ -57,7 +57,7 @@ struct Snake {
 @MainActor final class Game {
     // what the board draws
     var pos = 1, mood = Mood.ok, pin = Pin(), pinOpacity = 1.0
-    var tiles = [Tile](repeating: Tile(opacity: 0), count: 72)
+    var tiles = [Tile](repeating: Tile(opacity: 0), count: 72), picture: Image? // of all the squares
     var snake = Dictionary(uniqueKeysWithValues: heads.map { ($0, Snake()) })
     var ladder = Dictionary(uniqueKeysWithValues: feet.map { ($0, 0.0) })
     var cowries: [Cowrie] = []

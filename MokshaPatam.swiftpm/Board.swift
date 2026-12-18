@@ -4,6 +4,7 @@ struct BoardView: View {
     let game: Game
     @State private var pressed = false
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.displayScale) private var pixels
 
     var body: some View {
         GeometryReader { geo in
@@ -15,6 +16,7 @@ struct BoardView: View {
                     game.draw(ctx.moved(corner.x, corner.y, scale: scale), still ? 0 : time.date.timeIntervalSinceReferenceDate)
                 }
             }
+            .onChange(of: scale * pixels, initial: true) { game.takePicture(scale * pixels) }
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { touch in
                     if !pressed, onMat(touch.startLocation, corner, scale) { game.squish() }
@@ -65,7 +67,7 @@ let tilePapers = (1...72).map { n in
 extension Game {
     func draw(_ page: GraphicsContext, _ time: Double) {
         let ctx = page.moved(shake.x, shake.y)
-        for n in 1...72 where tiles[n - 1].opacity > 0 { drawTile(ctx, n) }
+        drawTiles(ctx)
         for n in feet { drawLadder(ctx.faded(ladderOpacity), n) }
         // awake snakes go on top
         let order = heads.sorted { (snake[$0]!.awake, $0) < (snake[$1]!.awake, $1) }
@@ -81,9 +83,30 @@ extension Game {
         if let bubble { drawBubble(ctx, bubble) }
     }
 
-    private func drawTile(_ ctx: GraphicsContext, _ n: Int) {
+    // drawing 72 squares every frame is slow, so draw them once and reuse the picture
+    func takePicture(_ scale: Double) {
+        let squares = ImageRenderer(content: Canvas { [self] ctx, _ in for n in 1...72 { drawTile(ctx, n) } }.frame(width: page.width, height: page.height))
+        squares.scale = scale
+        picture = squares.uiImage.map { Image(uiImage: $0) }
+    }
+
+    private func drawTiles(_ ctx: GraphicsContext) {
+        guard let picture else { return }
+        func square(_ n: Int) -> CGRect { CGRect(x: at(n).x - tileSize / 2, y: at(n).y - tileSize / 2, width: tileSize, height: tileSize) }
+        let moving = (1...72).filter { tiles[$0 - 1] != Tile() }
+        var rest = ctx
+        if !moving.isEmpty { rest.clip(to: Path { p in moving.forEach { p.addRect(square($0)) } }, options: .inverse) }
+        if moving.count < 72 { rest.draw(picture, in: CGRect(origin: .zero, size: page)) }
+        for n in moving where tiles[n - 1].opacity > 0 {
+            let t = tiles[n - 1]
+            var c = ctx.faded(t.opacity).scaled(t.sx, t.sy, around: at(n).x, at(n).y, dy: t.dy)
+            c.clip(to: Path(square(n)))
+            c.draw(picture, in: CGRect(origin: .zero, size: page))
+        }
+    }
+
+    private func drawTile(_ c: GraphicsContext, _ n: Int) {
         let p = at(n), row = (n - 1) / 9, col = Int((p.x - boardX) / tileSize), dark = (row + col) % 2 == 1, home = n == moksha
-        let t = tiles[n - 1], c = ctx.faded(t.opacity).scaled(t.sx, t.sy, around: p.x, p.y, dy: t.dy)
         c.fill(tilePapers[n - 1], home ? orange : dark ? rowColors[row] : tint(rowColors[row]))
         if let icon = icons[n] {
             let hasLadder = ladders[n] != nil
