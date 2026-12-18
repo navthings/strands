@@ -9,7 +9,6 @@ button:hover{color:#C06225}button:focus-visible{outline:2px solid #C06225}
 #grain{position:fixed;z-index:9;inset:0;pointer-events:none}
 .foot{transition:opacity .4s;display:flex;justify-content:center;align-items:center;gap:16px;padding-bottom:env(safe-area-inset-bottom)}.foot a{font-size:14px;color:#b0a282;text-decoration:none}.foot a:hover{color:#C06225}
 #dialog{position:fixed;left:0;right:0;bottom:28px;height:540px;z-index:40;pointer-events:none}#dialog .dlg-scene{pointer-events:auto}
-#pick .flame,#pick .sway{animation:none}
 @view-transition{navigation:auto}
 body.playing .foot{opacity:0;pointer-events:none}
 #end{background:transparent;position:fixed;inset:0;z-index:50;display:grid;place-items:center;color:#EAE0C7;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -20,21 +19,15 @@ body.playing .foot{opacity:0;pointer-events:none}
 .eh{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:15px;color:#b0a282;opacity:0;transition:opacity .6s}.eh.on{opacity:1}.eh a{color:#b0a282}
 #tip{transition:opacity .2s;pointer-events:none}
 .tap{cursor:pointer}
-#pick [data-k]{transition:transform .3s cubic-bezier(.34,1.56,.64,1);transform-box:fill-box;transform-origin:50% 70%}
-#pick:not(.done) [data-k]:hover{transform:translateY(-12px) rotate(-1.5deg)}
-#pick:not(.done) [data-k]:active{transform:translateY(-4px) scale(.96);transition-duration:.1s}
 .bob{animation:bob 2.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-5px)}}
-.flame{transform-box:fill-box;transform-origin:50% 100%;animation:fl 1.1s ease-in-out infinite}
-@keyframes fl{0%,100%{transform:rotate(-2deg) scale(1,1)}50%{transform:rotate(2deg) scale(.97,1.05)}}
 .sway{transform-box:fill-box;transform-origin:50% 100%;animation:sw 2.8s ease-in-out infinite}@keyframes sw{50%{transform:scale(1.025,.975)}}
 .scared .sway{animation:sh .14s linear infinite}@keyframes sh{25%{transform:translateX(-1px)}75%{transform:translateX(1px)}}
 .eyes{transform-box:fill-box;transform-origin:center;animation:bl 4s infinite}@keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
-.scared .flame{animation:sh .14s linear infinite}
 .zzz{transform-box:fill-box;transform-origin:50% 80%;animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:scale(1.05)}}
 .zf{animation:zf 2.4s linear infinite}@keyframes zf{0%{transform:translate(0,4px);opacity:0}25%{opacity:.75}100%{transform:translate(7px,-13px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.flame,.eyes,.zzz,.zf{animation:none}}
+@media (prefers-reduced-motion:reduce){.eyes,.zzz,.zf{animation:none}}
 </style></head><body><div id="mk">
-<svg id="bd" viewBox="0 0 800 580" role="img"><title>Paper-cut board with sleeping snakes</title><g id="base"></g><g id="lad"></g><g id="snk"></g><g id="mat" class="tap"></g><g id="sh" class="tap"></g><g id="fx"></g><g id="pin"></g><g id="top"></g><g id="tip"></g><g id="say"></g><g id="pick"></g></svg>
+<svg id="bd" viewBox="0 0 800 580" role="img"><title>Paper-cut board with sleeping snakes</title><g id="base"></g><g id="lad"></g><g id="snk"></g><g id="mat" class="tap"></g><g id="sh" class="tap"></g><g id="fx"></g><g id="pin"></g><g id="top"></g><g id="tip"></g><g id="say"></g></svg>
 
 <div class="foot"><a href="index.html">intro</a><a href="credits.html">credits</a></div></div><div id="dialog"></div>
 <script>
@@ -129,9 +122,6 @@ async function afterTurn(){const near=h=>{const[a,b]=at(h),[c,d]=at(pos);return 
 if(MODE==='wake'){asleep.forEach((h,i)=>setTimeout(()=>rouse(h),i*45));await wait(1150)}
 else{const D=1900;tween(D,q=>{TT=performance.now()/1000;asleep.forEach((h,i)=>{const t=q*D-i*70,up=Math.min(1,Math.max(0,t/380)),dn=Math.min(1,Math.max(0,(t-1250)/450));peek[h]=(1-Math.pow(1-up,3))*(1-dn*dn*(3-2*dn))});jumps()});if(asleep.length)await wait(950)}
 mood('ok');pin();[...(MODE==='wake'?asleep:[]),...awake].forEach((h,i)=>setTimeout(()=>rouse(h,0),i*45))}
-function torn(cx,cy,w,h,sd){const q=[],c=[[-w,-h],[w,-h],[w,h],[-w,h]];for(let s=0;s<4;s++)for(let k=0;k<8;k++){const t=k/8;q.push([cx+mix(c[s][0],c[(s+1)%4][0],t)+(rnd(sd+s*9+k)-.5)*6,cy+mix(c[s][1],c[(s+1)%4][1],t)+(rnd(sd+s*13+k+40)-.5)*6])}return P(q)+'Z'}
-const CARDS=[['lamp','diya','a little light','in the dark','#E4BC6C'],['bud','kamal',"a lotus that hasn't",'bloomed yet','#D0A3B5'],['pawn','goti','the oldest piece','in the game','#86ADA2']]
-const fade=(el,a,b,d,delay=0)=>el.animate([{opacity:a},{opacity:b}],{duration:d,delay,fill:'forwards'})
 let CLIMBED=[],FELL=[]
 const TEST=new URLSearchParams(location.search).get('test')
 function test(){const t={eat:[49,3],ladder:[7,3],end:[64,4]}[TEST];if(!t)return;pos=t[0];script=[t[1]];turn=5;pin();say('test: tap the shells')}
@@ -155,45 +145,25 @@ et.innerHTML=L.t.split(' ').map(w=>`<span>${w}</span>`).join(' ')
 const ws=[...et.children];ws.forEach((s,k)=>s.animate([{opacity:0,transform:'scale(1.35)'},{opacity:1,transform:'none'}],{duration:450,delay:k*110,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}))
 setTimeout(()=>{ready=true;if(i===0)eh.classList.add('on');if(i===END.length-1){eh.innerHTML='<a href="credits.html">credits</a>';eh.classList.add('on')}},ws.length*110+500)}
 el.addEventListener('click',e=>{if(!e.target.closest('a')&&ready)next()});addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&ready)next()})}
-function deal(){const P=$('pick'),cards=[...P.querySelectorAll('[data-k]')],title=P.children[1];P.classList.add('done');title.setAttribute('opacity',0);cards.forEach(c=>c.setAttribute('opacity',0))
-tween(400,q=>title.setAttribute('opacity',q))
-cards.forEach((c,i)=>setTimeout(()=>{
-tween(620,q=>{const e=1+2.4*Math.pow(q-1,3)+1.4*Math.pow(q-1,2);c.setAttribute('opacity',Math.min(1,q*3));c.setAttribute('transform',`translate(0 ${(1-e)*260}) rotate(${(1-e)*(i-1)*-18})`)}).then(()=>{c.removeAttribute('transform');if(i===2)P.classList.remove('done')})},250+i*120))}
-function picker(){busy=true;for(const g of['base','lad','snk','pin','mat','sh'])$(g).style.opacity=0;say('')
-$('pick').style.opacity=1;$('pick').innerHTML=`<rect width="800" height="580" fill="none"/><text x="400" y="118" text-anchor="middle" font-size="36" fill="${B}">pick your piece</text>`+CARDS.map(([k,n,a,b,c],i)=>{const cx=400+(i-1)*215,cy=325
-return `<g class="tap" data-k="${k}"><g transform="rotate(${[-3,1.5,3.5][i]} ${cx} ${cy})"><g class="cbg"><path d="${torn(cx,cy,92,128,i*50)}" fill="${B}" opacity=".18" transform="translate(3 5)"/><path d="${torn(cx,cy,92,128,i*50)}" fill="${tint(c)}"/><path d="${torn(cx,cy-38,70,70,i*50+7)}" fill="${c}"/><text x="${cx}" y="${cy+68}" text-anchor="middle" font-size="27" fill="${B}">${n}</text><text x="${cx}" y="${cy+92}" text-anchor="middle" font-size="14" fill="${B}" opacity=".7">${a}</text><text x="${cx}" y="${cy+109}" text-anchor="middle" font-size="14" fill="${B}" opacity=".7">${b}</text></g><g class="pc" transform="translate(${cx} ${cy-44}) scale(2.3)"><g>${PIECE[k]('ok')}</g></g>${k==='bud'?`<g class="tg" transform="rotate(-4 ${cx} ${cy+146})"><path d="${torn(cx,cy+146,62,16,99)}" fill="${B}" opacity=".2" transform="translate(2 3)"/><path d="${torn(cx,cy+146,62,16,99)}" fill="#C06225"/><text x="${cx}" y="${cy+152}" text-anchor="middle" font-size="17" fill="#FFF6E4">recommended</text></g>`:''}</g></g>`}).join('');deal()}
-$('pick').onclick=async e=>{const card=e.target.closest('[data-k]'),P=$('pick');if(!card||P.classList.contains('done'))return;P.classList.add('done');document.body.classList.add('playing')
-const k=card.dataset.k,i=CARDS.findIndex(c=>c[0]===k),cx=400+(i-1)*215,cy=325,R0=[-3,1.5,3.5][i],R=0,S0=2.7*1.07;KIND=k
-const inner=card.firstElementChild,bb=card.getBBox(),oX=bb.x+bb.width/2,oY=bb.y+bb.height*.7,PX=oX+1.07*(cx-oX),PY=oY+1.07*(cy-17.5-oY)
-await tween(300,q=>{const e=1+2.6*Math.pow(q-1,3)+1.6*Math.pow(q-1,2),s=1+.07*e;inner.setAttribute('transform',`rotate(${R0*(1-e)} ${cx} ${cy})`);card.setAttribute('transform',`scale(${s})`)})
-await wait(120);
-const others=[...P.querySelectorAll('[data-k]')].filter(c=>c!==card),fade1=[card.querySelector('.cbg'),card.querySelector('.tg'),P.children[1]].filter(Boolean),cover=P.children[0],tiles=[...$('base').children]
-tiles.forEach(t=>t.setAttribute('opacity',0));$('base').style.opacity=1
-await tween(460,q=>{const e=q*q;others.forEach(c=>{const j=CARDS.findIndex(x=>x[0]===c.dataset.k),ox=400+(j-1)*215;c.setAttribute('transform',`translate(0 ${e*420}) rotate(${(j<i?-14:14)*e})`);c.setAttribute('opacity',1-e)});fade1.forEach(f=>f.setAttribute('opacity',1-q))})
-card.querySelector('.pc').setAttribute('opacity',0);mood('ok');pin(PX,PY,S0,S0,0,R);$('pin').style.opacity=1
-const[ex,ey]=at(1),D=72*13+420;let played=0
-tween(D,q=>{const T=q*D;cover.setAttribute('opacity',Math.max(0,1-T/350));const st=Math.floor(T/13);while(played<=st&&played<72){played++}tiles.forEach((t,n)=>{const p=Math.min(1,Math.max(0,(T-n*13)/420)),e=1-Math.pow(1-p,3);t.setAttribute('opacity',e);t.setAttribute('transform',`translate(0 ${((1-e)*18).toFixed(2)})`)})}).then(()=>tiles.forEach(t=>{t.removeAttribute('opacity');t.removeAttribute('transform')}))
-await wait(320);await tween(240,q=>{const c=Math.sin(q*Math.PI/2);pin(PX,PY,S0*(1+.12*c),S0*(1-.14*c),0,R)})
-await tween(720,q=>{const e=q*q*(3-2*q),sc=mix(S0,1,e),st=Math.max(0,1-q*2);pin(mix(PX,ex,e),mix(PY,ey,e),sc*(1-.08*st),sc*(1+.12*st),Math.sin(q*Math.PI)*80,mix(R,0,e)+Math.sin(q*Math.PI)*-10)})
+// the lotus pops in big, the board fills in behind it, then it hops onto square 1
+async function start(){busy=true;document.body.classList.add('playing');for(const g of['lad','snk','mat','sh'])$(g).style.opacity=0
+const tiles=[...$('base').children],PX=400,PY=340,S0=2.9,[ex,ey]=at(1),D=72*13+420;tiles.forEach(t=>t.setAttribute('opacity',0))
+await tween(620,q=>{const e=1+2.4*Math.pow(q-1,3)+1.4*Math.pow(q-1,2);$('pin').setAttribute('opacity',Math.min(1,q*3));pin(PX,PY,S0*e,S0*e)});await wait(500)
+tween(D,q=>tiles.forEach((t,n)=>{const p=Math.min(1,Math.max(0,(q*D-n*13)/420)),e=1-Math.pow(1-p,3);t.setAttribute('opacity',e);t.setAttribute('transform',`translate(0 ${((1-e)*18).toFixed(2)})`)})).then(()=>tiles.forEach(t=>{t.removeAttribute('opacity');t.removeAttribute('transform')}))
+await wait(320);await tween(240,q=>{const c=Math.sin(q*Math.PI/2);pin(PX,PY,S0*(1+.12*c),S0*(1-.14*c))})
+await tween(720,q=>{const e=q*q*(3-2*q),sc=mix(S0,1,e),st=Math.max(0,1-q*2);pin(mix(PX,ex,e),mix(PY,ey,e),sc*(1-.08*st),sc*(1+.12*st),Math.sin(q*Math.PI)*80,Math.sin(q*Math.PI)*-10)})
 puff(ex,ey);bounce(1);await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(ex,ey,1+.18*c,1-.15*c)});pin()
 for(const[id,d]of[['mat',0],['sh',100],['lad',250],['snk',450]])setTimeout(()=>tween(450,q=>{$(id).style.opacity=q}),d)
-await wait(950);P.innerHTML='';P.classList.remove('done')
-say({lamp:"you're a little light. reach 68",bud:"you're a little bud. reach 68 to bloom",pawn:"you're the oldest piece. reach 68"}[k]);busy=false;if(TEST)return test();setTimeout(()=>{if(pos===1&&!busy&&!turn)say('tap the shells to throw')},2600)}
-let KIND='lamp'  ,MOOD='ok'
+await wait(950);say("you're a little bud. reach 68 to bloom");busy=false;if(TEST)return test();setTimeout(()=>{if(pos===1&&!busy&&!turn)say('tap the shells to throw')},2600)}
 const out=d=>`<path d="${d}" fill="#FFF8EA" stroke="#FFF8EA" stroke-width="7" stroke-linejoin="round"/>`
 const eyes=m=>m==='happy'?'<path d="M-7.5 0Q-5 -4 -2.5 0M2.5 0Q5 -4 7.5 0" fill="none" stroke="#2E211B" stroke-width="1.9" stroke-linecap="round"/>':`<g class="eyes"><circle cx="-5" cy="-1" r="${m==='scared'?3:2.4}" fill="#2E211B"/><circle cx="5" cy="-1" r="${m==='scared'?3:2.4}" fill="#2E211B"/></g>`
 const face=()=>'',_face=(y,k,m)=>`<g transform="translate(0 ${y}) scale(${k})">${eyes(m)}<g fill="none" stroke="#2E211B" stroke-width="1.8" stroke-linecap="round">${FACE[m]}</g></g>`
-const LF='M0 -44C5 -34 12 -28 11 -18C10 -10 5 -7 0 -7C-5 -7 -10 -10 -11 -18C-11 -27 -4 -32 0 -44Z',LB='M-23 -6C-21 13 -11 21 0 21C11 21 21 13 23 -6C12 0 -12 0 -23 -6Z'
 const BUD='M0 -32C13 -24 17 -7 15 5C12 15 5 18 0 18C-5 18 -12 15 -15 5C-17 -7 -13 -24 0 -32Z',LL='M-2 19C-9 10 -21 11 -26 18C-17 24 -8 23 -2 19Z',LR='M2 19C9 10 21 11 26 18C17 24 8 23 2 19Z',PET='M0 6C-9 -4 -8 -22 0 -30C8 -22 9 -4 0 6Z'
-const PB='M-15 20C-12 5 -7 -5 -6 -11L6 -11C7 -5 12 5 15 20Z',BASE='M-18 20a18 5 0 1 0 36 0a18 5 0 1 0 -36 0Z',COL='M-10 -11a10 3.4 0 1 0 20 0a10 3.4 0 1 0 -20 0Z',HEAD='M-12 -24a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z'
-const PIECE={
-lamp:m=>`<circle cx="0" cy="-22" r="${m==='happy'?25:19}" fill="#FFD467" opacity=".3"/>${out(LB)}<g class="flame">${out(LF)}<path d="${LF}" fill="#EE8B2D"/><path d="M0 -32C3 -26 7 -23 6 -16C6 -11 3 -9 0 -9C-3 -9 -6 -11 -6 -16C-6 -22 -2 -26 0 -32Z" fill="#FFD467"/></g><path d="${LB}" fill="#D06A3E"/><path d="M-23 -6C-12 0 12 0 23 -6C12 -11 -12 -11 -23 -6Z" fill="#9E4127"/><path d="M-15 16.5Q0 22 15 16.5" fill="none" stroke="#FFD467" stroke-width="2.4" stroke-dasharray="0.1 5.2" stroke-linecap="round"/>${face(6,1,m)}`,
-bud:m=>{const leaf=`${out(LL)}${out(LR)}<path d="${LL}" fill="#5E8F4F"/><path d="${LR}" fill="#6FA25C"/>`
+const lotus=m=>{const leaf=`${out(LL)}${out(LR)}<path d="${LL}" fill="#5E8F4F"/><path d="${LR}" fill="#6FA25C"/>`
 if(m==='happy'&&pos===68){const p=[-80,-48,-16,16,48,80];return leaf+p.map(a=>`<g transform="rotate(${a} 0 6)">${out(PET)}</g>`).join('')+p.map((a,i)=>`<path d="${PET}" transform="rotate(${a} 0 6)" fill="${i%2?'#F7BFCC':'#EC93AA'}"/>`).join('')+`<circle cx="0" cy="2" r="12" fill="#FFD467"/>${face(3,.95,m)}`}
 const C0='M0 -33C10 -23 13 -6 10 6C7 14 3 17 0 17C-3 17 -7 14 -10 6C-13 -6 -10 -23 0 -33Z',SL='M0 17C-12 16 -20 6 -19 -10C-10 -7 -3 2 0 17Z',SR='M0 17C12 16 20 6 19 -10C10 -7 3 2 0 17Z'
-return `${leaf}<g class="sway">${out(C0)}${out(SL)}${out(SR)}<path d="${C0}" fill="#F4A9BE"/><path d="M0 -27C4 -19 6 -8 5 2" fill="none" stroke="#FCD3DE" stroke-width="2.5" stroke-linecap="round"/><path d="${SL}" fill="#E27C9B"/><path d="${SR}" fill="#D96B8C"/></g>`},
-pawn:m=>`${out(PB)}${out(HEAD)}<path d="${PB}" fill="#C98A52"/><path d="M4 -11L6 -11C7 -5 12 5 15 20L8 20C7 6 6 -4 4 -11Z" fill="#A86E3E"/><path d="${COL}" fill="#9C6436"/><g class="sway"><path d="${HEAD}" fill="#DDA36A"/><path d="M5 -35A12 12 0 0 1 8 -15A13 13 0 0 0 5 -35Z" fill="#C98A52"/>${face(-23,.95,m)}</g>`}
-function mood(m){const key=KIND+m+(pos===68);if(mood.k===key&&$('bod'))return;mood.k=key;MOOD=m;$('pin').setAttribute('class',m);$('pin').innerHTML=`<ellipse cx="2" cy="22" rx="19" ry="5" fill="${B}" opacity=".28"/><g id="bod"><g transform="translate(0 3.3) scale(.85)">${PIECE[KIND](m)}</g></g>`}
+return `${leaf}<g class="sway">${out(C0)}${out(SL)}${out(SR)}<path d="${C0}" fill="#F4A9BE"/><path d="M0 -27C4 -19 6 -8 5 2" fill="none" stroke="#FCD3DE" stroke-width="2.5" stroke-linecap="round"/><path d="${SL}" fill="#E27C9B"/><path d="${SR}" fill="#D96B8C"/></g>`}
+function mood(m){const key=m+(pos===68);if(mood.k===key&&$('bod'))return;mood.k=key;$('pin').setAttribute('class',m);$('pin').innerHTML=`<ellipse cx="2" cy="22" rx="19" ry="5" fill="${B}" opacity=".28"/><g id="bod"><g transform="translate(0 3.3) scale(.85)">${lotus(m)}</g></g>`}
 function pin(x,y,sx=1,sy=1,lift=0,rot=0){const p=x===undefined?at(pos):[x,y];$('pin').setAttribute('transform',`translate(${p[0]} ${p[1]+2})`);$('bod').setAttribute('transform',`translate(0 ${22-lift}) rotate(${rot}) scale(${sx} ${sy}) translate(0 -22)`)}
 const tween=(d,f)=>{const t0=performance.now(),me=run;return new Promise(r=>{const g=now=>{if(me!==run)return r();const q=Math.min(1,Math.max(0,(now-t0)/d));f(q);q<1?requestAnimationFrame(g):r()};requestAnimationFrame(g)})}
 const hop=(a,b,H=22,D=330,k=1)=>{const A=at(a),Z=at(b),dir=Math.sign(Z[0]-A[0])||0;return tween(D,q=>{let x=A[0],y=A[1],sx=1,sy=1,l=0,r=0
@@ -233,10 +203,10 @@ say(N[pos]||'')
 if(pos===68){mood('happy');await tween(500,q=>pin(undefined,undefined,1+Math.sin(q*Math.PI)*.35,1+Math.sin(q*Math.PI)*.35,Math.sin(q*Math.PI)*16));await wait(1200);if(!ok())return;say(MODE==='wake'?'they were there the whole time':'these are the ones you missed','snake');for(const h of heads)if(!wake[h]){rouse(h);await wait(130)}await wait(1800);if(ok())return ending()}
 if(pos!==68&&ok())await afterTurn();shells();if(ok())busy=false}
 function reset(rig=true){CLIMBED=[];FELL=[];EAT=0;for(const n in jaw)jaw[n]=0;for(const n in lunge){lunge[n]=0;chomp[n]=0}script=rig?[...RIG]:[];run++;busy=false;pos=1;turn=0;for(const n in bulge)bulge[n]=-1;for(const n in jaw)jaw[n]=0;$('pin').style.opacity=1;for(const n in wake){cancelAnimationFrame(raf[n]);wake[n]=0}say('');jumps();mood('ok');pin();scatter();shells()}
-if(0)$('who').onclick=()=>{const k=Object.keys(PIECE);KIND=k[(k.indexOf(KIND)+1)%k.length];$('who').textContent='counter: '+KIND;mood(MOOD);pin()};addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!busy&&!e.repeat){e.preventDefault();squish();play()}});for(const id of['mat','sh'])$(id).addEventListener('pointerdown',squish);$('sh').onclick=$('mat').onclick=play;
+addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!busy&&!e.repeat){e.preventDefault();squish();play()}});for(const id of['mat','sh'])$(id).addEventListener('pointerdown',squish);$('sh').onclick=$('mat').onclick=play;
 function tip(n){const[x,y]=at(n),t=`${n} · ${N[n]}`,g=say.g||(say.g=document.createElement('canvas').getContext('2d'));g.font='15px Jua';const w=g.measureText(t).width+24,dn=y-C/2-34<4,top=dn?y+C/2+7:y-C/2-34,tx=Math.min(Math.max(x,w/2+4),796-w/2)
 $('tip').innerHTML=`<rect x="${tx-w/2}" y="${top}" width="${w}" height="28" rx="10" fill="${B}"/><path d="${dn?`M${x-6} ${top}L${x+6} ${top}L${x} ${top-7}Z`:`M${x-6} ${top+28}L${x+6} ${top+28}L${x} ${top+35}Z`}" fill="${B}"/><text x="${tx}" y="${top+19}" text-anchor="middle" font-size="15" fill="#EAE0C7">${t}</text>`;$('tip').style.opacity=1
 clearTimeout(tip.t);tip.t=setTimeout(()=>{$('tip').style.opacity=0},1600)}
-$('bd').addEventListener('click',e=>{if(e.target.closest('#mat,#sh,#pick'))return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('bd').getScreenCTM().inverse()),c=Math.floor((p.x-X)/C),rr=Math.floor((p.y-Y)/C);if(c<0||c>8||rr<0||rr>7)return;const r=7-rr;tip(r*9+(r%2?8-c:c)+1)})
-Promise.race([document.fonts.load('20px Jua'),wait(2500)]).then(()=>{base();mat();jumps();mood('ok');pin();scatter();shells();picker()})
+$('bd').addEventListener('click',e=>{if(e.target.closest('#mat,#sh'))return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('bd').getScreenCTM().inverse()),c=Math.floor((p.x-X)/C),rr=Math.floor((p.y-Y)/C);if(c<0||c>8||rr<0||rr>7)return;const r=7-rr;tip(r*9+(r%2?8-c:c)+1)})
+Promise.race([document.fonts.load('20px Jua'),wait(2500)]).then(()=>{base();mat();jumps();mood('ok');pin();scatter();shells();start()})
 </script></body></html>
