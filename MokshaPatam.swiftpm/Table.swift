@@ -220,25 +220,47 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     }
 }
 
+extension Shot {
+    // shrink a camera picture down
+    init?(_ frame: ARFrame) {
+        let image = frame.capturedImage, lens = frame.camera.intrinsics
+        CVPixelBufferLockBaseAddress(image, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+        guard let start = CVPixelBufferGetBaseAddressOfPlane(image, 0)?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        let row = CVPixelBufferGetBytesPerRowOfPlane(image, 0), sx = CVPixelBufferGetWidthOfPlane(image, 0) / Shot.wide, sy = CVPixelBufferGetHeightOfPlane(image, 0) / Shot.tall
+        var small = [Float](repeating: 0, count: Shot.wide * Shot.tall)
+        for y in 0..<Shot.tall {
+            for x in 0..<Shot.wide {
+                var sum = 0, n = 0
+                for v in stride(from: 0, to: sy, by: 2) { for u in stride(from: 0, to: sx, by: 2) { sum += Int(start[(y * sy + v) * row + x * sx + u]); n += 1 } }
+                small[y * Shot.wide + x] = Float(sum) / Float(n)
+            }
+        }
+        self.init(pixels: small, pose: frame.camera.transform, focal: SIMD2(lens[0][0] / Float(sx), lens[1][1] / Float(sy)),
+                  middle: SIMD2(lens[2][0] / Float(sx) - 0.5, lens[2][1] / Float(sy) - 0.5))
+    }
+}
+
 // finds your table and puts the board on it
 @MainActor @Observable final class Table {
     enum Stage { case looking, found, placed, blocked }
     private(set) var stage = Stage.looking
     private(set) var ready = false
     private(set) var solid = false
-    private(set) var help = "waking up the camera..."
     @ObservationIgnored let view = ARView(frame: .zero, cameraMode: pretend ? .nonAR : .ar, automaticallyConfigureSession: false)
     private let game: Game, board: PaperBoard
     private let stand = Entity() // the board, its light and its shadow
     @ObservationIgnored private var anchor = AnchorEntity(world: .zero)
     @ObservationIgnored private var updates: (any Cancellable)?
     @ObservationIgnored private var still = false
-    @ObservationIgnored private var started = Date.now
-    @ObservationIgnored private var helped = Date.distantPast
-    @ObservationIgnored private var height: Float? // of the table
+    @ObservationIgnored private let finder = DeskFinder()
+    @ObservationIgnored private var busy = false
+    @ObservationIgnored private var looked = 0.0
     @ObservationIgnored private var heights: [Float] = []
-    @ObservationIgnored private var measured = false // they're from a surface arkit found, not guesses
+    @ObservationIgnored private var height: Float? // of the table
+    @ObservationIgnored private var level: Float? // the same but it eases over
     @ObservationIgnored private var sure = false
+    @ObservationIgnored private var locked = false
     @ObservationIgnored private var found: Date?
 
     init(_ game: Game) {
@@ -269,7 +291,6 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
             let look = ARWorldTrackingConfiguration()
             look.planeDetection = .horizontal
             view.session.run(look)
-            started = .now
         }
         await board.build()
         ready = true
@@ -280,82 +301,77 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
     }
 
     private func frame() {
+        if !pretend, !locked { look() }
         if stage == .looking || stage == .found { follow() }
-        if stage == .looking { explain() }
-        if stage == .placed, !sure { settle() }
         game.tick(.now)
         board.update(still ? 0 : Date.now.timeIntervalSinceReferenceDate, facing: stand.orientation(relativeTo: nil).inverse * view.cameraTransform.rotation)
     }
 
-    // say what it's waiting for, but don't flicker between messages
-    private func explain() {
-        if Date.now.timeIntervalSince(helped) < 1.5 { return }
-        let now = switch view.session.currentFrame?.camera.trackingState {
-        case nil, .notAvailable: "waking up the camera..."
-        case .limited(.excessiveMotion): "woah, slow down a bit"
-        case .limited(.insufficientFeatures): "it's hard to see here, is there more light?"
-        default: Date.now.timeIntervalSince(started) < 9 ? "point me at your table and move side to side, slowly" : "still looking... try getting the edge of the table in view"
+    // work out how high the table is, a few times a second
+    private func look() {
+        guard let now = view.session.currentFrame, case .normal = now.camera.trackingState else { return }
+        if height == nil { height = view.cameraTransform.translation.y - 0.45 } // a normal sort of table, until it knows better
+        if busy || now.timestamp - looked < 0.15 { return }
+        guard let shot = Shot(now) else { return }
+        looked = now.timestamp
+        busy = true
+        Task {
+            let found = await finder.look(shot) ?? surface()
+            busy = false
+            if let found, !locked { measured(found) }
         }
-        if now != help { help = now; helped = .now }
+    }
+    private func measured(_ y: Float) {
+        heights = heights.suffix(14) + [y]
+        let sorted = heights.sorted(), last = heights.suffix(8)
+        height = sorted[sorted.count / 2]
+        sure = last.count == 8 && last.max()! - last.min()! < 0.015
+        if sure, !solid { solid = true }
+        if sure, stage == .placed { correct() }
+    }
+
+    // arkit's own idea of the table, if it has one. never the floor
+    private func surface() -> Float? {
+        let hit = view.raycast(from: CGPoint(x: view.bounds.midX, y: view.bounds.midY), allowing: .existingPlaneGeometry, alignment: .horizontal).first { ($0.anchor as? ARPlaneAnchor)?.classification != .floor }
+        return hit?.worldTransform.columns.3.y
     }
 
     // before you put it down, the board sticks to wherever the middle of the screen is pointing
     private func follow() {
-        let middle = CGPoint(x: view.bounds.midX, y: view.bounds.midY), eye = view.cameraTransform
-        guard let aim = view.ray(through: middle) else { return }
-        if pretend {
-            height = 0
-            sure = true
-        } else if let real = view.raycast(from: middle, allowing: .existingPlaneGeometry, alignment: .horizontal).first {
-            sure = measure(real.worldTransform.columns.3.y, real: true)
-        } else if !measured {
-            // no real surface yet, so go with the middle of a few guesses
-            let guesses = [(0.0, 0.0), (-120, 0), (120, 0), (0, 90), (0, -90)].compactMap {
-                view.raycast(from: CGPoint(x: middle.x + $0.0, y: middle.y + $0.1), allowing: .estimatedPlane, alignment: .horizontal).first?.worldTransform.columns.3.y
-            }.sorted()
-            if !guesses.isEmpty { _ = measure(guesses[guesses.count / 2], real: false) }
-        }
-        guard let height else { return }
-        if found == nil { found = .now }
-        // only let you put it down once the height is right, so it never has to move after. don't make you wait forever though
-        let good = sure || Date.now.timeIntervalSince(found!) > 6
-        if good != solid { solid = good }
+        guard let height, let aim = view.ray(through: CGPoint(x: view.bounds.midX, y: view.bounds.midY)) else { return }
+        let eye = view.cameraTransform.rotation
+        level = level.map { $0 + (height - $0) * 0.15 } ?? height
         // follow the line from the camera down to the table, but not off into the distance
-        let flat = SIMD3(aim.direction.x, 0, aim.direction.z), drop = height - aim.origin.y
+        let flat = SIMD3(aim.direction.x, 0, aim.direction.z), drop = level! - aim.origin.y
         let t = aim.direction.y < -0.01 && drop < 0 ? drop / aim.direction.y : .infinity
         let away = min(length(flat) * t, 1.5), way = length(flat) > 0.001 ? normalize(flat) : .zero
-        let to = SIMD3(aim.origin.x, height, aim.origin.z) + way * (away.isFinite ? away : 0)
+        let to = SIMD3(aim.origin.x, level!, aim.origin.z) + way * (away.isFinite ? away : 0)
         // the top of the screen is always the top of the board, even looking straight down
-        let ahead = eye.rotation.act(upward) - eye.rotation.act(toYou)
+        let ahead = eye.act(upward) - eye.act(toYou)
         stand.setPosition(to, relativeTo: nil)
         stand.setOrientation(simd_quatf(angle: atan2(-ahead.x, -ahead.z), axis: upward), relativeTo: nil)
         stand.scale = simd_mix(stand.isEnabled ? stand.scale : SIMD3(repeating: 0.7), .one, SIMD3(repeating: 0.15)) // pops in
         stand.isEnabled = true
+        if found == nil { found = .now }
+        if !solid, pretend || Date.now.timeIntervalSince(found!) > 4 { solid = true } // don't make you wait forever
         if stage != .found { stage = .found }
     }
 
-    // keeps the last bunch of heights. true once they all agree
-    private func measure(_ y: Float, real: Bool) -> Bool {
-        if real != measured { heights = [] } // don't mix guesses with the real thing
-        measured = real
-        heights = heights.suffix(39) + [y]
-        let sorted = heights.sorted()
-        height = sorted[sorted.count / 2]
-        return real && heights.count == 40 && sorted.last! - sorted.first! < 0.004
-    }
-
-    // if you put it down on a guess, move it once to where the table really is. after that it's locked
-    private func settle() {
-        let p = stand.position(relativeTo: nil)
-        let down = ARRaycastQuery(origin: p + upward * 0.1, direction: -upward, allowing: .existingPlaneGeometry, alignment: .horizontal)
-        guard let hit = view.session.raycast(down).first, measure(hit.worldTransform.columns.3.y, real: true), let height else { return }
-        stand.setPosition(SIMD3(p.x, p.y + (height - p.y) * 0.08, p.z), relativeTo: nil)
-        sure = abs(height - p.y) < 0.001
+    // you put it down before it was sure. slide it along your line of sight to the real height and resize it to match,
+    // so it looks exactly the same from where you are. after that it's locked
+    private func correct() {
+        let eye = view.cameraTransform.translation, p = stand.position(relativeTo: nil), much = (height! - eye.y) / (p.y - eye.y)
+        if 0.4...2.5 ~= much {
+            stand.setPosition(eye + (p - eye) * much, relativeTo: nil)
+            stand.scale *= much
+        }
+        locked = true
     }
 
     func place() -> Bool {
         if stage != .found || !ready || !solid { return false }
         stand.scale = .one
+        locked = pretend || sure
         if !pretend { // pin it to the real world so it doesn't drift
             let pin = ARAnchor(transform: stand.transformMatrix(relativeTo: nil)), old = anchor
             view.session.add(anchor: pin)
@@ -368,7 +384,7 @@ let canTable = pretend || ARWorldTrackingConfiguration.isSupported
         stage = .placed
         return true
     }
-    func move() { stage = .found }
+    func move() { locked = false; stage = .found }
 
     // where a tap lands on the page
     func onPage(_ p: CGPoint) -> CGPoint? {
@@ -438,8 +454,8 @@ struct TableView: View {
         switch table.stage {
         case .placed: nil
         case .blocked: "the camera's off so i can't see your table. you can turn it on in settings"
-        case .looking: table.help
-        case .found: !table.ready ? "found it! cutting out the paper..." : !table.solid ? "found it! keep moving a little while i measure..." : game.started ? "tap to put it down" : "found it! tap to put the board down"
+        case .looking: "point me at your table"
+        case .found: !table.ready ? "cutting out the paper..." : !table.solid ? "slide me side to side" : "tap to put the board down"
         }
     }
 
