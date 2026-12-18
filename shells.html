@@ -96,13 +96,14 @@ let pos=1,turn=0,busy=false,run=0,spots=[],up=[1,0,1,1,0,1],raf={}
 function rouse(n,to=1){cancelAnimationFrame(raf[n]);const a=wake[n],t0=performance.now();return new Promise(r=>{const f=now=>{const q=Math.min(1,(now-t0)/650),e=1+2.2*Math.pow(q-1,3)+1.2*Math.pow(q-1,2);wake[n]=mix(a,to,e);if(q<1)raf[n]=requestAnimationFrame(f);else{wake[n]=to;r()}jumps()};raf[n]=requestAnimationFrame(f)})}
 const SKINP='M0 -33C4 -22 15 -15 14 -2C13 8 6 12 0 12C-6 12 -13 8 -14 -2C-14 -12 -4 -18 0 -33Z',BOWL='M-21 5C-17 21 -9 22 0 22C9 22 17 21 21 5C10 11 -10 11 -21 5Z'
 const FACE={ok:'<path d="M-3 5.5Q0 8.5 3 5.5"/>',scared:'<ellipse cx="0" cy="6.5" rx="2" ry="2.6" fill="#2E211B"/>',happy:'<path d="M-4.5 4Q0 11 4.5 4Z" fill="#2E211B"/>'}
+function bounce(n){const el=$('base').children[n-1];if(!el)return;el.style.transformBox='fill-box';el.style.transformOrigin='50% 50%';el.animate([{transform:'none'},{transform:'translateY(3px) scale(.93)'},{transform:'scale(1.03)'},{transform:'none'}],{duration:340,easing:'ease-out'})}
 function puff(x,y,n=6,c='#FFF8EA'){for(let i=0;i<n;i++){const a=i/n*Math.PI*2+.3,el=document.createElementNS('http://www.w3.org/2000/svg','circle');el.setAttribute('cx',x);el.setAttribute('cy',y+18);el.setAttribute('r',4+i%2*2);el.setAttribute('fill',c);$('fx').appendChild(el)
 el.animate([{transform:'none',opacity:.9},{transform:`translate(${Math.cos(a)*24}px,${Math.sin(a)*8-4}px) scale(.3)`,opacity:0}],{duration:420,easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>el.remove()}}
 const lit={}
 async function climb(n,to){const[x,y]=at(n),[u,v]=at(to),len=Math.hypot(u-x,v-y),k=Math.round(len/17);let last=0
 await tween(200,q=>{const c=Math.sin(q*Math.PI/2);pin(x,y,1+.16*c,1-.16*c)})
 await tween(Math.min(720,320+len*1.1),q=>{const e=1-Math.pow(1-q,3),st=Math.max(0,1-q*1.6);pin(mix(x,u,e),mix(y,v,e),1-.12*st,1+.18*st,Math.sin(q*Math.PI)*14);lit[n]=e*len;const r=Math.floor(e*k);while(last<r){last++;}jumps()})
-lit[n]=len;await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(u,v,1+.16*c,1-.14*c)});puff(u,v,6,'#FFF3D6')
+lit[n]=len;await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(u,v,1+.16*c,1-.14*c)});puff(u,v,6,'#FFF3D6');bounce(to)
 tween(700,q=>{lit[n]=len*(1-q);jumps()})}
 async function eat(n,to){const me=run,ok=()=>me===run,[hx,hy]=at(n),[tx,ty]=at(to)
 mood('scared');pin();say(N[n]+'... a snake');await wait(900);say('');if(!ok())return
@@ -116,7 +117,7 @@ await tween(320,q=>{lunge[n]=1-q*q*(3-2*q);jumps()});lunge[n]=0;jumps();say('')
 $('bd').animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(3px,-2px)'},{transform:'none'}],{duration:240})
 await wait(250);if(!ok())return
 await tween(1700,q=>{bulge[n]=.03+.94*(q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2);jumps()});bulge[n]=-1;EAT=0;jumps();if(!ok())return
-pos=to;$('pin').style.opacity=1;puff(tx,ty,5,'#E9DCC2')
+pos=to;$('pin').style.opacity=1;puff(tx,ty,5,'#E9DCC2');bounce(to)
 await tween(420,q=>{const e=1-Math.pow(1-q,3),k=q<.6?q/.6*1.1:mix(1.1,1,(q-.6)/.4);pin(tx+(1-e)*-10,ty,k,k,Math.sin(q*Math.PI)*26,(1-e)*-120)})
 mood('ok');pin();await tween(500,q=>pin(undefined,undefined,1,1,0,Math.sin(q*Math.PI*3)*8*(1-q)))}
 let TT=0,MODE='stir',script=[...RIG] 
@@ -163,7 +164,7 @@ const[ex,ey]=at(1),D=72*13+420;let played=0
 tween(D,q=>{const T=q*D;cover.setAttribute('opacity',Math.max(0,1-T/350));const st=Math.floor(T/13);while(played<=st&&played<72){played++}tiles.forEach((t,n)=>{const p=Math.min(1,Math.max(0,(T-n*13)/420)),e=1-Math.pow(1-p,3);t.setAttribute('opacity',e);t.setAttribute('transform',`translate(0 ${((1-e)*18).toFixed(2)})`)})}).then(()=>tiles.forEach(t=>{t.removeAttribute('opacity');t.removeAttribute('transform')}))
 await wait(320);await tween(240,q=>{const c=Math.sin(q*Math.PI/2);pin(PX,PY,S0*(1+.12*c),S0*(1-.14*c),0,R)})
 await tween(720,q=>{const e=q*q*(3-2*q),sc=mix(S0,1,e),st=Math.max(0,1-q*2);pin(mix(PX,ex,e),mix(PY,ey,e),sc*(1-.08*st),sc*(1+.12*st),Math.sin(q*Math.PI)*80,mix(R,0,e)+Math.sin(q*Math.PI)*-10)})
-puff(ex,ey);await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(ex,ey,1+.18*c,1-.15*c)});pin()
+puff(ex,ey);bounce(1);await tween(240,q=>{const c=Math.sin(q*Math.PI);pin(ex,ey,1+.18*c,1-.15*c)});pin()
 for(const[id,d]of[['mat',0],['sh',100],['lad',250],['snk',450]])setTimeout(()=>tween(450,q=>{$(id).style.opacity=q}),d)
 await wait(950);P.innerHTML='';P.classList.remove('done')
 say({lamp:"you're a little light. reach 68",bud:"you're a little bud. reach 68 to bloom",pawn:"you're the oldest piece. reach 68"}[k]);busy=false;if(TEST)return test();setTimeout(()=>{if(pos===1&&!busy&&!turn)say('tap the shells to throw')},2600)}
@@ -189,14 +190,16 @@ if(q<.2){const c=Math.sin(q/.2*Math.PI/2);sx=1+.16*c;sy=1-.16*c}
 else if(q<.8){const t=(q-.2)/.6,e=t*t*(3-2*t);x=mix(A[0],Z[0],e);y=mix(A[1],Z[1],e);l=Math.sin(t*Math.PI)*H;const st=Math.max(0,1-t*2.2);sx=1-.1*st;sy=1+.14*st;r=dir*7*Math.sin(t*Math.PI)}
 else{const t=(q-.8)/.2,c=Math.sin(t*Math.PI);x=Z[0];y=Z[1];sx=1+.14*c;sy=1-.12*c}
 pin(x,y,sx*k,sy*k,l,r)}).then(()=>{if(pos===b)pin()})}
-function say(t){if(!t){$('say').innerHTML='';return}const g=say.g||(say.g=document.createElement('canvas').getContext('2d'));g.font='18px Jua'
+function say(t){const S=$('say'),v=say.v=(say.v||0)+1;S.getAnimations().forEach(a=>a.cancel())
+if(!t){if(S.innerHTML)S.animate([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'}).onfinish=()=>{if(say.v===v){S.innerHTML='';S.getAnimations().forEach(a=>a.cancel())}};return}const g=say.g||(say.g=document.createElement('canvas').getContext('2d'));g.font='18px Jua'
 const tw=g.measureText(t).width,[x,y]=at(pos),w=tw+34,c=Math.max(w/2+8,Math.min(x,632-w/2)),low=y<90,top=low?y+38:y-84,h=38,e=[[0,4],[w*.3,0],[w*.7,2],[w,5],[w+2,h*.5],[w-1,h-4],[w*.6,h],[w*.25,h-2],[1,h-3],[-2,h*.5]]
-$('say').innerHTML=`<path d="${P(e.map(p=>[p[0]+c-w/2,p[1]+top]))}Z" fill="${B}" stroke="${B}" stroke-width="10" stroke-linejoin="round"/><path d="M${x-8} ${low?top:top+h}L${x+8} ${low?top:top+h}L${x} ${low?top-13:top+h+13}Z" fill="${B}"/><text x="${c}" y="${top+25}" text-anchor="middle" font-size="18" fill="#EAE0C7">${t}</text>`}
+S.innerHTML=`<path d="${P(e.map(p=>[p[0]+c-w/2,p[1]+top]))}Z" fill="${B}" stroke="${B}" stroke-width="10" stroke-linejoin="round"/><path d="M${x-8} ${low?top:top+h}L${x+8} ${low?top:top+h}L${x} ${low?top-13:top+h+13}Z" fill="${B}"/><text x="${c}" y="${top+25}" text-anchor="middle" font-size="18" fill="#EAE0C7">${t}</text>`;S.style.transformBox='view-box';S.style.transformOrigin=`${x}px ${low?top-13:top+h+13}px`;S.animate([{opacity:0,transform:'scale(.75)'},{opacity:1,transform:'none'}],{duration:280,easing:'cubic-bezier(.34,1.56,.64,1)'})}
 const SH='M0 -31C10 -31 22 -17 21 2C20 18 10 31 1 31C-9 31 -21 19 -21 1C-21 -17 -10 -31 0 -31Z'
 let teeth='';for(let i=0;i<9;i++){const y=-18+i*4.5,w=6.5*Math.sin((i+1)/10*Math.PI)+2;teeth+=`M${-w-2.5+y*.08} ${y}L${-w+2+y*.08} ${y}M${w+2.5+y*.08} ${y}L${w-2+y*.08} ${y}`}
 const OPEN=`<path d="${SH}" fill="#FFF3DC"/><path d="M-15 -14C-19 0 -15 17 -6 25C-11 12 -12 -4 -8 -22C-11 -21 -13 -18 -15 -14Z" fill="#F3D3B0"/><path d="M-1 -25C7 -14 9 10 2 25C-7 12 -9 -12 -1 -25Z" fill="#7C3325"/><path d="${teeth}" stroke="#FFF3DC" stroke-width="2.3" stroke-linecap="round"/>`
 const SHUT=`<path d="${SH}" fill="#E2A35C"/><path d="M0 -22C8 -22 14 -11 14 2C14 13 7 22 1 22C-7 22 -14 13 -14 1C-14 -11 -7 -22 0 -22Z" fill="#B96A35"/><g fill="#F6CF8F"><circle cx="-5" cy="-9" r="3"/><circle cx="5" cy="-3" r="2.4"/><circle cx="-4" cy="4" r="2.2"/><circle cx="4" cy="11" r="2.8"/><circle cx="4" cy="-14" r="1.8"/><circle cx="-5" cy="14" r="1.7"/></g><path d="M-16 -9C-14 -17 -10 -22 -6 -25" stroke="#FFE9C4" stroke-width="3" fill="none" stroke-linecap="round"/>`
 const MX=718,MY=285
+function squish(){if(busy||pos===68)return;for(const g of[$('mat'),$('sh')]){g.style.transformBox='view-box';g.style.transformOrigin=`${MX}px ${MY}px`;g.animate([{transform:'none'},{transform:'scale(.95)'},{transform:'scale(1.01)'},{transform:'none'}],{duration:260,easing:'ease-out'})}}
 function mat(){const q=[],w=72,h=150;const c=[[-w,-h],[w,-h],[w,h],[-w,h]];for(let s=0;s<4;s++)for(let k=0;k<9;k++){const t=k/9;q.push([MX+mix(c[s][0],c[(s+1)%4][0],t)+(rnd(s*9+k)-.5)*5,MY+mix(c[s][1],c[(s+1)%4][1],t)+(rnd(s*13+k+50)-.5)*5])}
 $('mat').innerHTML=`<path d="${P(q)}Z" fill="${B}" opacity=".18" transform="translate(3 4)"/><path d="${P(q)}Z" fill="#394A70"/><rect x="${MX-w+9}" y="${MY-h+9}" width="${w*2-18}" height="${h*2-18}" rx="9" fill="none" stroke="#F0C56B" stroke-width="2.4" stroke-dasharray="8 7" stroke-linecap="round"/>`}
 function scatter(){spots=up.map((_,i)=>[MX+(i%2?30:-30)+Math.random()*6-3,MY+(Math.floor(i/2)-1)*86+Math.random()*12-6,Math.random()*64-32])}
@@ -212,14 +215,14 @@ async function slide(n,to){const[a,b]=at(n),[u,v]=at(to),p=S[n]?spine(n,1):[[a,b
 async function play(){if(busy||pos===68)return;busy=true;const me=run,ok=()=>me===run;say('');let n=script.length?script.shift():0;while(!n)n=[0,1,2,3,4,5].filter(()=>Math.random()<.5).length;turn++
 mood('ok');pin();await toss(n);await wait(260);if(!ok())return
 if(pos+n>72){say(`too far! you need ${72-pos} or less`);shells();busy=false;return}
-for(let k=1;k<=n;k++){if(!ok())return;shells(k);await hop(pos,++pos);await wait(70)}
+for(let k=1;k<=n;k++){if(!ok())return;shells(k);await hop(pos,++pos);bounce(pos);await wait(70)}
 const to=L[pos]||S[pos],from=pos;if(!ok())return
 if(to&&S[from]){await eat(from,to);if(!ok())return}else if(to){mood(S[from]?'scared':'happy');pin();say(S[pos]?N[pos]+'... a snake':N[pos]+'! a ladder',S[pos]?'snake':'ladder');await wait(300);if(S[from]){const[a,b]=at(from),o=a>320?-46:46;tween(260,q=>pin(a+o*q,b-6*q,1,1,Math.sin(q*Math.PI)*16))}await rouse(from);if(S[from])$('bd').animate([{transform:'none'},{transform:'translate(-5px,2px)'},{transform:'translate(4px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'none'}],{duration:300});await wait(250);if(!ok())return;say('');await climb(from,to);if(!ok())return;pos=to;mood(S[from]?'ok':'happy');pin()}
 say(N[pos]||'')
 if(pos===68){mood('happy');await tween(500,q=>pin(undefined,undefined,1+Math.sin(q*Math.PI)*.35,1+Math.sin(q*Math.PI)*.35,Math.sin(q*Math.PI)*16));await wait(1200);if(!ok())return;say(MODE==='wake'?'they were there the whole time':'these are the ones you missed','snake');for(const h of heads)if(!wake[h]){rouse(h);await wait(130)}await wait(1800);if(ok())return ending()}
 if(pos!==68&&ok())await afterTurn();shells();if(ok())busy=false}
 function reset(rig=true){EAT=0;for(const n in jaw)jaw[n]=0;for(const n in lunge){lunge[n]=0;chomp[n]=0}script=rig?[...RIG]:[];run++;busy=false;pos=1;turn=0;for(const n in bulge)bulge[n]=-1;for(const n in jaw)jaw[n]=0;$('pin').style.opacity=1;for(const n in wake){cancelAnimationFrame(raf[n]);wake[n]=0}say('');jumps();mood('ok');pin();scatter();shells()}
-if(0)$('who').onclick=()=>{const k=Object.keys(PIECE);KIND=k[(k.indexOf(KIND)+1)%k.length];$('who').textContent='counter: '+KIND;mood(MOOD);pin()};addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!busy&&!e.repeat){e.preventDefault();play()}});$('sh').onclick=$('mat').onclick=play;
+if(0)$('who').onclick=()=>{const k=Object.keys(PIECE);KIND=k[(k.indexOf(KIND)+1)%k.length];$('who').textContent='counter: '+KIND;mood(MOOD);pin()};addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!busy&&!e.repeat){e.preventDefault();squish();play()}});for(const id of['mat','sh'])$(id).addEventListener('pointerdown',squish);$('sh').onclick=$('mat').onclick=play;
 function tip(n){const[x,y]=at(n),t=`${n} · ${N[n]}`,g=say.g||(say.g=document.createElement('canvas').getContext('2d'));g.font='15px Jua';const w=g.measureText(t).width+24,dn=y-C/2-34<4,top=dn?y+C/2+7:y-C/2-34,tx=Math.min(Math.max(x,w/2+4),796-w/2)
 $('tip').innerHTML=`<rect x="${tx-w/2}" y="${top}" width="${w}" height="28" rx="10" fill="${B}"/><path d="${dn?`M${x-6} ${top}L${x+6} ${top}L${x} ${top-7}Z`:`M${x-6} ${top+28}L${x+6} ${top+28}L${x} ${top+35}Z`}" fill="${B}"/><text x="${tx}" y="${top+19}" text-anchor="middle" font-size="15" fill="#EAE0C7">${t}</text>`;$('tip').style.opacity=1
 clearTimeout(tip.t);tip.t=setTimeout(()=>{$('tip').style.opacity=0},1600)}
