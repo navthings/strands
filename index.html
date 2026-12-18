@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#F5F0E3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>strands</title>
+<title>moksha patam</title>
 <style>
   html, body { margin: 0; height: 100%; background: #F5F0E3; }
   #dialog { position: fixed; inset: 0 0 32px 0; }
@@ -21,7 +21,7 @@
 <body>
 <div class="dots" id="dots"></div>
 <div id="dialog"></div>
-<footer class="foot"><a href="https://navthings.github.io">nav</a><a href="credits.html">credits</a><a href="shells.html">play</a></footer>
+<footer class="foot"><a href="https://navthings.github.io">nav</a><a href="credits.html">credits</a><a href="game.html">play</a></footer>
 
 <script type="module">
 import { mountDialog } from './dialog.js?v=17'
@@ -63,7 +63,7 @@ const SETTINGS = {
     dots.classList.remove('dim')
     document.body.classList.add('leaving') // fade the dialog + footer, dots stay put
     try { sessionStorage.setItem('name', vars.name) } catch (e) {} // the game says it at the end
-    setTimeout(() => { location.href = 'shells.html' }, 450)
+    setTimeout(() => { location.href = 'game.html' }, 450)
   },
 }
 
