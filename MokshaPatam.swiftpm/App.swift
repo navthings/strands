@@ -15,6 +15,7 @@ struct MokshaPatam: App {
                 .statusBarHidden()
                 .persistentSystemOverlays(.hidden)
         }
+        .defaultSize(width: 1200, height: 860) // for mac
     }
 }
 
@@ -55,7 +56,7 @@ struct GameView: View {
 
     var body: some View {
         ZStack {
-            BoardView(game: game)
+            BoardView(game: game).disabled(ended).accessibilityHidden(ended)
             if ended { EndingView(name: name, climbed: game.climbed, fell: game.fell) { open(.credits) } }
         }
         .ignoresSafeArea()
@@ -74,7 +75,7 @@ struct Sideways: View {
         let u = min(width * 0.94 / 974, 1.2)
         ZStack {
             Dots()
-            WobblyBox(words: Words("go landscape to play pls :)", size: 40 * u, width: 688 * u, stagger: 0.12, pauses: true), u: u, started: started)
+            WobblyBox(words: Words(onMac ? "make the window wider to play pls :)" : "go landscape to play pls :)", size: 40 * u, width: 688 * u, stagger: 0.12, pauses: true), u: u, started: started)
         }
         .contentShape(.rect)
         .onTapGesture {} // nothing underneath gets tapped

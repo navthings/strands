@@ -49,7 +49,7 @@ struct EndingView: View {
                     if i >= 0 { words(photo ? min(36, max(22, w * 0.032)) : min(52, max(28, w * 0.046)), min(780, w * 0.86)) }
                 }
                 Group {
-                    if i == lines.count - 1 { Button("credits", action: credits).buttonStyle(.plain) } else { Text("tap to continue") }
+                    if i == lines.count - 1 { Button("credits", action: credits).buttonStyle(.plain).contentShape(Rectangle().inset(by: -16)) } else { Text("tap to continue") }
                 }
                 .font(.jua(15)).foregroundStyle(Color(faded))
                 .opacity(hint ? 1 : 0)
@@ -101,7 +101,8 @@ struct EndingView: View {
             }
             .padding(-40) // room to pop
         }
-        .frame(width: width, height: size * max(1.3 * Double(words.lines), photo ? 2.6 : 0))
+        .frame(width: width, height: size * 1.3 * Double(words.lines))
+        .frame(minHeight: photo ? size * 2.6 : 0, alignment: .top)
         .offset(y: up ? -14 : 0)
         .opacity(up ? 0 : 1)
         .accessibilityElement()

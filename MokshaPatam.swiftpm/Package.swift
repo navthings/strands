@@ -14,7 +14,7 @@ let package = Package(
             bundleVersion: "1",
             appIcon: .placeholder(icon: .leaf),
             accentColor: .presetColor(.orange),
-            supportedDeviceFamilies: [.pad],
+            supportedDeviceFamilies: [.pad, .mac],
             supportedInterfaceOrientations: [.landscapeLeft, .landscapeRight]
         )
     ],

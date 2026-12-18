@@ -63,15 +63,15 @@ struct DialogView: View {
                             .opacity(hint ? 1 : 0).animation(.easeInOut(duration: 0.4), value: hint)
                             .fixedSize().offset(x: -60 * u, y: -18 * u - 18)
                     }
-                    .overlay(alignment: .bottomTrailing) { answers.offset(x: -63.6 * u, y: -173.3 * u) }
+                    .overlay(alignment: .bottomTrailing) { answers.offset(x: -63.6 * u, y: -173.3 * u).accessibilitySortPriority(1) }
                     .padding(.bottom, 32 + 40 * u)
                     .offset(y: gone ? 80 : 0)
                     .opacity(gone ? 0 : 1)
             }
             HStack(spacing: 14) {
-                Link("nav", destination: URL(string: "https://navthings.github.io")!)
-                Button("credits") { open(.credits) }
-                Button("play") { open(.game) }
+                Link("nav", destination: URL(string: "https://navthings.github.io")!).contentShape(Rectangle().inset(by: -7))
+                Button("credits") { open(.credits) }.contentShape(Rectangle().inset(by: -7))
+                Button("play") { open(.game) }.contentShape(Rectangle().inset(by: -7))
             }
             .font(.jua(13)).foregroundStyle(Color(faded)).buttonStyle(.plain)
             .padding(.bottom, 10)
@@ -126,7 +126,7 @@ struct DialogView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(line.choices.indices, id: \.self) { k in
                 Button { choose(k) } label: {
-                    Text(line.choices[k].label).font(.jua(28 * u)).foregroundStyle(Color(cream))
+                    Text(line.choices[k].label).font(.jua(28 * u)).foregroundStyle(Color(cream)).frame(height: 33.6 * u)
                 }
                 .buttonStyle(Choice(u: u, on: selected == k, first: k == 0))
                 .onHover { selected = $0 ? k : nil }
