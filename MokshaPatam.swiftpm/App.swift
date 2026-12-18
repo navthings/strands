@@ -18,15 +18,66 @@ struct MokshaPatam: App {
     }
 }
 
+enum Screen { case intro, game, credits }
+
 struct ContentView: View {
+    // "-test eat", "ladder" or "end" jumps into the game, like ?test= on the web
+    private let test = UserDefaults.standard.string(forKey: "test")
+    @State private var screen = Screen.intro
+    @State private var name = ""
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Dots()
+                Group {
+                    switch test == nil ? screen : .game {
+                    case .intro: DialogView(name: $name, open: open)
+                    case .game: GameView(name: name, test: test, open: open)
+                    case .credits: CreditsView(open: open)
+                    }
+                }
+                .transition(.opacity)
+                if geo.size.height > geo.size.width { Sideways(width: geo.size.width) }
+            }
+        }
+    }
+
+    private func open(_ next: Screen) {
+        withAnimation(.easeInOut(duration: 0.25)) { screen = next }
+    }
+}
+
+struct GameView: View {
+    let name: String, test: String?, open: (Screen) -> Void
     @State private var game = Game()
+    @State private var ended = false
 
     var body: some View {
         ZStack {
-            Dots()
-            BoardView(game: game).task { await game.start(test: UserDefaults.standard.string(forKey: "test")) }
+            BoardView(game: game)
+            if ended { EndingView(name: name, climbed: game.climbed, fell: game.fell) { open(.credits) } }
         }
         .ignoresSafeArea()
+        .task {
+            game.onEnd = { ended = true }
+            await game.start(test: test)
+        }
+    }
+}
+
+// in case someone makes the window tall
+struct Sideways: View {
+    let width: Double
+    @State private var started = Date.now
+    var body: some View {
+        let u = min(width * 0.94 / 974, 1.2)
+        ZStack {
+            Dots()
+            WobblyBox(words: Words("go landscape to play pls :)", size: 40 * u, width: 688 * u, stagger: 0.12, pauses: true), u: u, started: started)
+        }
+        .contentShape(.rect)
+        .onTapGesture {} // nothing underneath gets tapped
     }
 }
 
