@@ -59,7 +59,7 @@ struct Snake {
     var pos = 1, mood = Mood.ok, pin = Pin(), pinOpacity = 1.0
     var tiles = [Tile](repeating: Tile(opacity: 0), count: 72)
     var snake = Dictionary(uniqueKeysWithValues: heads.map { ($0, Snake()) })
-    var ladder = Dictionary(uniqueKeysWithValues: feet.map { ($0, 0.0) }), ladderTurn: [Int: Int] = [:]
+    var ladder = Dictionary(uniqueKeysWithValues: feet.map { ($0, 0.0) })
     var cowries: [Cowrie] = []
     var matSize = 1.0, matOpacity = 0.0, cowrieOpacity = 0.0, ladderOpacity = 0.0, snakeOpacity = 0.0
     var puffs: [Int: Puff] = [:], shake = CGPoint.zero
@@ -177,10 +177,10 @@ struct Snake {
             mood = .happy
             goHome()
             say(name(from) + "! a ladder")
-            await wait(300)
-            await rouse(from)
-            await wait(250)
+            await wait(900)
             hush()
+            await tween(800) { [self] q in ladder[from] = q }
+            await wait(100)
             await climb(from, to)
             pos = to
             goHome()
@@ -313,15 +313,9 @@ struct Snake {
 
     // waking things up
     func rouse(_ n: Int, to: Double = 1) async {
-        if let from = ladder[n] {
-            let id = (ladderTurn[n] ?? 0) + 1
-            ladderTurn[n] = id
-            await tween(650) { [self] q in if ladderTurn[n] == id { ladder[n] = mix(from, to, wakeUp(q)) } }
-        } else {
-            let from = snake[n]!.awake, id = snake[n]!.turn + 1
-            snake[n]!.turn = id
-            await tween(650) { [self] q in if snake[n]!.turn == id { snake[n]!.awake = mix(from, to, wakeUp(q)) } }
-        }
+        let from = snake[n]!.awake, id = snake[n]!.turn + 1
+        snake[n]!.turn = id
+        await tween(650) { [self] q in if snake[n]!.turn == id { snake[n]!.awake = mix(from, to, wakeUp(q)) } }
     }
     private func wakeUp(_ q: Double) -> Double { 1 + 2.2 * pow(q - 1, 3) + 1.2 * pow(q - 1, 2) }
 

@@ -93,30 +93,23 @@ extension Game {
         c.text("\(n)", p.x - 27, p.y - 15, 14, home ? 0xFBF3E2 : ink, home ? 1 : 0.75)
     }
 
+    // folded up in its square, then it swings round to face where it goes and slides out
     private func drawLadder(_ ctx: GraphicsContext, _ n: Int) {
-        let up = clamp(ladder[n]!), a = at(n), b = at(ladders[n]!)
+        let q = ladder[n]!, a = at(n), b = at(ladders[n]!), length = hypot(b.x - a.x, b.y - a.y)
+        let swing = smooth(clamp(q / 0.55)), s = pow(clamp((q - 0.2) / 0.8), 1.4) - 1
+        let slide = 1 + 1.7 * s * s * s + 0.7 * s * s // goes a tiny bit too far, then settles
+        let angle = mix(atan2(-39, 4), atan2(b.y - a.y, b.x - a.x), swing), ux = cos(angle), uy = sin(angle)
+        let x = a.x + 13 * (1 - swing), y = a.y + 25 * (1 - swing), grown = mix(39, length, slide)
+        let half = mix(8, 10, swing), px = -uy * half, py = ux * half
+        let count = Int((length / 17).rounded()), gap = mix(13, length / Double(count), swing)
         var rails = Path(), rungs = Path()
-        if up > 0.02 { // growing to the square it goes to
-            let length = hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / length, uy = (b.y - a.y) / length, grown = up * length
-            let px = -uy * 10, py = ux * 10, x2 = a.x + ux * grown, y2 = a.y + uy * grown, count = Int((length / 17).rounded())
-            for i in 1..<count {
-                let d = Double(i) / Double(count) * length
-                if d > grown - 3 { break }
-                let w = min(1, (grown - d) / 14), wonk = (rnd(Double(n + i)) - 0.5) * 3, x = a.x + ux * d, y = a.y + uy * d
-                rungs.line(x + px * w, y + py * w + wonk, x - px * w, y - py * w - wonk)
-            }
-            rails.line(a.x + px, a.y + py, x2 + px, y2 + py)
-            rails.line(a.x - px, a.y - py, x2 - px, y2 - py)
-        } else { // folded up in its square
-            let x1 = a.x + 13, y1 = a.y + 25, x2 = a.x + 17, y2 = a.y - 14, length = hypot(x2 - x1, y2 - y1)
-            let px = -(y2 - y1) / length * 8, py = (x2 - x1) / length * 8, count = max(3, Int((length / 17).rounded()))
-            for i in 1..<count {
-                let q = Double(i) / Double(count), wonk = (rnd(Double(n + i)) - 0.5) * 3, x = mix(x1, x2, q), y = mix(y1, y2, q)
-                rungs.line(x + px, y + py + wonk, x - px, y - py - wonk)
-            }
-            rails.line(x1 + px, y1 + py, x2 + px, y2 + py)
-            rails.line(x1 - px, y1 - py, x2 - px, y2 - py)
+        for i in 1..<count {
+            let d = Double(i) * gap, w = easeOut(clamp((grown - d) / 13)), wonk = (rnd(Double(n + i)) - 0.5) * 3 * w
+            if w < 0.05 { break }
+            rungs.line(x + ux * d + px * w, y + uy * d + py * w + wonk, x + ux * d - px * w, y + uy * d - py * w - wonk)
         }
+        rails.line(x + px, y + py, x + ux * grown + px, y + uy * grown + py)
+        rails.line(x - px, y - py, x + ux * grown - px, y + uy * grown - py)
         var both = rails
         both.addPath(rungs)
         ctx.moved(2, 3).stroke(both, ink, 5, 0.2)
@@ -253,12 +246,13 @@ extension Game {
         let middle = max(w / 2 + 8, min(x, 632 - w / 2)), top = below ? b.at.y + 38 : b.at.y - 84, tip = below ? top - 13 : top + h + 13
         let edge = [(0, 4), (w * 0.3, 0), (w * 0.7, 2), (w, 5), (w + 2, h * 0.5), (w - 1, h - 4), (w * 0.6, h), (w * 0.25, h - 2), (1, h - 3), (-2, h * 0.5)]
         let shape = Path(polygon: edge.map { CGPoint(x: $0.0 + middle - w / 2, y: $0.1 + top) })
-        let ctx = page.faded(b.opacity).scaled(b.size, b.size, around: x, tip)
-        ctx.fill(shape, ink)
-        ctx.stroke(shape, ink, 10)
-        let y = below ? top : top + h
-        ctx.fill(Path(polygon: [CGPoint(x: x - 8, y: y), CGPoint(x: x + 8, y: y), CGPoint(x: x, y: tip)]), ink)
-        ctx.text(b.text, middle, top + 25, 18, cream, centered: true)
+        page.faded(b.opacity).drawLayer { layer in // fades as one piece
+            let ctx = layer.scaled(b.size, b.size, around: x, tip), y = below ? top : top + h
+            ctx.fill(shape, ink)
+            ctx.stroke(shape, ink, 10)
+            ctx.fill(Path(polygon: [CGPoint(x: x - 8, y: y), CGPoint(x: x + 8, y: y), CGPoint(x: x, y: tip)]), ink)
+            ctx.text(b.text, middle, top + 25, 18, cream, centered: true)
+        }
     }
 }
 
