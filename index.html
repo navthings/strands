@@ -36,7 +36,9 @@ const LINES = [
   { id: 'india', text: 'it actually comes from india!\nit was called [wobble]moksha patam[/wobble]' },
   'every ladder was a [wobble]virtue[/wobble],\nevery snake was a [shake]vice[/shake]',
   'and on the old boards, the snakes\nwere wayy longer than the ladders',
-  { text: 'wanna find out why, [wobble]{{name}}[/wobble]?', choices: { 'yeah': 'end' } },
+  { text: 'wanna find out why, [wobble]{{name}}[/wobble]?', choices: { 'yeah': 'where' } },
+  { id: 'where', text: 'ok where should we play?\nyour table uses the camera', choices: { 'on screen': 'end', 'on my table': 'table' } },
+  { id: 'table', text: "ooo the table needs the ipad app\nso let's do on screen for now" },
 ]
 
 // settings
