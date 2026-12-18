@@ -7,10 +7,11 @@ svg{display:block;width:100%}svg text{font-family:Jua,sans-serif;pointer-events:
 button{font:16px Jua,sans-serif;color:#2E211B;background:none;border:0;padding:7px 13px;border-radius:10px;cursor:pointer}
 button:hover{color:#C06225}button:focus-visible{outline:2px solid #C06225}
 #grain{position:fixed;z-index:9;inset:0;pointer-events:none}
-.foot{display:flex;justify-content:center;align-items:center;gap:16px;padding-bottom:env(safe-area-inset-bottom)}.foot a{font-size:14px;color:#b0a282;text-decoration:none}.foot a:hover{color:#C06225}
+.foot{transition:opacity .4s;display:flex;justify-content:center;align-items:center;gap:16px;padding-bottom:env(safe-area-inset-bottom)}.foot a{font-size:14px;color:#b0a282;text-decoration:none}.foot a:hover{color:#C06225}
 #dialog{position:fixed;left:0;right:0;bottom:28px;height:540px;z-index:40;pointer-events:none}#dialog .dlg-scene{pointer-events:auto}
 #pick .flame,#pick .sway{animation:none}
 @view-transition{navigation:auto}
+body.playing .foot{opacity:0;pointer-events:none}
 #end{background:transparent;position:fixed;inset:0;z-index:50;display:grid;place-items:center;color:#EAE0C7;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #end svg{position:absolute;inset:0;width:100%;height:100%}
 .et{position:relative;max-width:min(780px,86vw);text-align:center;font-size:clamp(28px,4.6vw,52px);line-height:1.3;text-wrap:balance}.et span{display:inline-block}
@@ -149,7 +150,7 @@ tween(620,q=>{const e=1+2.4*Math.pow(q-1,3)+1.4*Math.pow(q-1,2);c.setAttribute('
 function picker(){busy=true;for(const g of['base','lad','snk','pin','mat','sh'])$(g).style.opacity=0;say('')
 $('pick').style.opacity=1;$('pick').innerHTML=`<rect width="800" height="580" fill="#F5F0E3"/><text x="400" y="118" text-anchor="middle" font-size="36" fill="${B}">pick your piece</text>`+CARDS.map(([k,n,a,b,c],i)=>{const cx=400+(i-1)*215,cy=325
 return `<g class="tap" data-k="${k}"><g transform="rotate(${[-3,1.5,3.5][i]} ${cx} ${cy})"><g class="cbg"><path d="${torn(cx,cy,92,128,i*50)}" fill="${B}" opacity=".18" transform="translate(3 5)"/><path d="${torn(cx,cy,92,128,i*50)}" fill="${tint(c)}"/><path d="${torn(cx,cy-38,70,70,i*50+7)}" fill="${c}"/><text x="${cx}" y="${cy+68}" text-anchor="middle" font-size="27" fill="${B}">${n}</text><text x="${cx}" y="${cy+92}" text-anchor="middle" font-size="14" fill="${B}" opacity=".7">${a}</text><text x="${cx}" y="${cy+109}" text-anchor="middle" font-size="14" fill="${B}" opacity=".7">${b}</text></g><g class="pc" transform="translate(${cx} ${cy-44}) scale(2.3)"><g>${PIECE[k]('ok')}</g></g>${k==='bud'?`<g class="tg" transform="rotate(-4 ${cx} ${cy+146})"><path d="${torn(cx,cy+146,62,16,99)}" fill="${B}" opacity=".2" transform="translate(2 3)"/><path d="${torn(cx,cy+146,62,16,99)}" fill="#C06225"/><text x="${cx}" y="${cy+152}" text-anchor="middle" font-size="17" fill="#FFF6E4">recommended</text></g>`:''}</g></g>`}).join('');deal()}
-$('pick').onclick=async e=>{const card=e.target.closest('[data-k]'),P=$('pick');if(!card||P.classList.contains('done'))return;P.classList.add('done')
+$('pick').onclick=async e=>{const card=e.target.closest('[data-k]'),P=$('pick');if(!card||P.classList.contains('done'))return;P.classList.add('done');document.body.classList.add('playing')
 const k=card.dataset.k,i=CARDS.findIndex(c=>c[0]===k),cx=400+(i-1)*215,cy=325,R0=[-3,1.5,3.5][i],R=0,S0=2.7*1.07;KIND=k
 const inner=card.firstElementChild,bb=card.getBBox(),oX=bb.x+bb.width/2,oY=bb.y+bb.height*.7,PX=oX+1.07*(cx-oX),PY=oY+1.07*(cy-17.5-oY)
 await tween(300,q=>{const e=1+2.6*Math.pow(q-1,3)+1.6*Math.pow(q-1,2),s=1+.07*e;inner.setAttribute('transform',`rotate(${R0*(1-e)} ${cx} ${cy})`);card.setAttribute('transform',`scale(${s})`)})
