@@ -62,8 +62,8 @@ const SETTINGS = {
   onLine: (line) => dots.classList.toggle('dim', !!line.slow),
   onEnd: () => {
     dots.classList.remove('dim')
-    document.body.classList.add('leaving') // fade the dialog + footer, dots stay put
-    try { sessionStorage.setItem('name', vars.name) } catch (e) {} // the game says it at the end
+    document.body.classList.add('leaving')
+    try { sessionStorage.setItem('name', vars.name) } catch (e) {}
     setTimeout(() => { location.href = 'game.html' }, 450)
   },
 }

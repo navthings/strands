@@ -15,24 +15,32 @@ struct MokshaPatam: App {
                 .statusBarHidden()
                 .persistentSystemOverlays(.hidden)
         }
-        .defaultSize(width: 1200, height: 860) // for mac
+        .defaultSize(width: 1200, height: 860)
     }
 }
 
-enum Screen { case intro, game, table, credits }
+let onMac = ProcessInfo.processInfo.isiOSAppOnMac || ProcessInfo.processInfo.isMacCatalystApp
+
+enum Screen {
+    case intro, game, table, credits
+}
 
 struct ContentView: View {
-    // "-test eat", "ladder" or "end" jumps into the game, like ?test= on the web. add "-table 1" for the table
-    private let test = UserDefaults.standard.string(forKey: "test")
-    @State private var screen = Screen.intro
+    @State private var screen: Screen
     @State private var name = ""
+    private let test = UserDefaults.standard.string(forKey: "test")
+
+    init() {
+        let onTable = UserDefaults.standard.bool(forKey: "table")
+        screen = test == nil ? .intro : onTable ? .table : .game
+    }
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 Dots()
                 Group {
-                    switch test == nil ? screen : UserDefaults.standard.bool(forKey: "table") ? .table : .game {
+                    switch screen {
                     case .intro: DialogView(name: $name, open: open)
                     case .game: GameView(name: name, test: test, onTable: false, open: open)
                     case .table: GameView(name: name, test: test, onTable: true, open: open)
@@ -51,26 +59,32 @@ struct ContentView: View {
 }
 
 struct GameView: View {
-    let name: String, test: String?
+    let name: String
+    let test: String?
     @State var onTable: Bool
     let open: (Screen) -> Void
+
     @State private var game = Game()
     @State private var ended = false
-    @State private var covered = false
+    @State private var flooded = false
 
     var body: some View {
         ZStack {
             Group {
-                if covered {
+                if flooded {
                     Color(ink)
                 } else if onTable {
-                    TableView(game: game, start: start) { onTable = false }
+                    TableView(game: game, start: start, playOnScreen: { onTable = false })
                 } else {
                     BoardView(game: game).onAppear(perform: start)
                 }
             }
-            .disabled(ended).accessibilityHidden(ended)
-            if ended { EndingView(name: name, climbed: game.climbed, fell: game.fell) { open(.credits) } }
+            .disabled(ended)
+            .accessibilityHidden(ended)
+
+            if ended {
+                EndingView(name: name, climbed: game.climbed, fell: game.fell, openCredits: { open(.credits) })
+            }
         }
         .ignoresSafeArea()
     }
@@ -80,35 +94,42 @@ struct GameView: View {
         game.started = true
         game.onEnd = {
             ended = true
-            game.after(3000) { covered = true } // the board's under water now, stop drawing it
+            game.after(3000) { flooded = true }
         }
         Task { await game.start(test: test) }
     }
 }
 
-// in case someone makes the window tall
 struct Sideways: View {
     let width: Double
     @State private var started = Date.now
+
+    private var message: String {
+        onMac ? "make the window wider to play pls :)" : "go landscape to play pls :)"
+    }
+
     var body: some View {
-        let u = min(width * 0.94 / 974, 1.2)
+        let scale = min(width * 0.94 / 974, 1.2)
         ZStack {
             Dots()
-            WobblyBox(words: Words(onMac ? "make the window wider to play pls :)" : "go landscape to play pls :)", size: 40 * u, width: 688 * u, stagger: 0.12, pauses: true), u: u, started: started)
+            WobblyBox(words: Words(message, size: 40 * scale, width: 688 * scale, stagger: 0.12, pauses: true), scale: scale, started: started)
         }
         .contentShape(.rect)
-        .onTapGesture {} // nothing underneath gets tapped
+        .onTapGesture {}
     }
 }
 
-// soft dotted paper, like a rhodia notebook
 struct Dots: View {
+    private let gap = 19.0
+
     var body: some View {
         Canvas { ctx, size in
-            let gap = 19.0, across = (size.width / 2 / gap).rounded(.up), down = (size.height / 2 / gap).rounded(.up)
-            for x in stride(from: -across, through: across, by: 1) {
-                for y in stride(from: -down, through: down, by: 1) {
-                    ctx.dot(size.width / 2 + x * gap, size.height / 2 + y * gap, 1.1, 0xE6DDC9)
+            let middle = ctx.moved(size.width / 2, size.height / 2)
+            let columns = Int((size.width / 2 / gap).rounded(.up))
+            let rows = Int((size.height / 2 / gap).rounded(.up))
+            for column in -columns...columns {
+                for row in -rows...rows {
+                    middle.dot(Double(column) * gap, Double(row) * gap, 1.1, 0xE6DDC9)
                 }
             }
         }

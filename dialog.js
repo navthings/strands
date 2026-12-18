@@ -123,7 +123,6 @@ function toNodes(lines) {
 
 // effects
 const FX = ['wobble', 'shake', 'arrow', 'underline', 'good', 'bad']
-// [img]path[/img] = image as-is, [icon]path[/icon] = image tinted to the text colour
 const TAG = /\[(img|icon)\](.*?)\[\/(?:img|icon)\]|\[(\/?)([a-z]+)\]/gi
 
 function parseEffects(line) {
@@ -365,7 +364,7 @@ export function mountDialog(container, lines, settings = {}) {
 
   const list = toNodes(lines)
 
-  // preload every [img]/[icon] so they're cached before their line shows
+  // preload
   for (const n of list) {
     for (const [, , src] of String(n.text ?? '').matchAll(TAG)) if (src) new Image().src = src.trim()
   }

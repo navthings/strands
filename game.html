@@ -84,7 +84,7 @@ const order=a=>a.slice().sort((p,q)=>wake[p]-wake[q])
 const CACHE={}
 function slot(k,parent){let c=CACHE[k];if(!c)c=CACHE[k]={el:document.createElementNS('http://www.w3.org/2000/svg','g'),h:null};if(c.el.parentNode!==parent)parent.appendChild(c.el);return c}
 function draw(c,h){if(h!==c.h){c.el.innerHTML=h;c.h=h}}
-// only redraw what changed, so sleeping snakes keep breathing
+// redraw
 function jumps(){for(const n of feet)draw(slot('l'+n,$('lad')),ladder(n))
 const hs=order(heads);for(const n of hs)draw(slot('s'+n,n===EAT?$('top'):$('snk')),snake(n,heads.indexOf(n)))
 const k=hs.join()+EAT;if(k!==jumps.k){jumps.k=k;const sk=$('snk');let i=0;for(const n of hs){if(n===EAT)continue;const el=CACHE['s'+n].el;if(sk.children[i]!==el)sk.insertBefore(el,sk.children[i]||null);i++}}}
@@ -145,7 +145,7 @@ et.innerHTML=L.t.split(' ').map(w=>`<span>${w}</span>`).join(' ')
 const ws=[...et.children];ws.forEach((s,k)=>s.animate([{opacity:0,transform:'scale(1.35)'},{opacity:1,transform:'none'}],{duration:450,delay:k*110,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}))
 setTimeout(()=>{ready=true;if(i===0)eh.classList.add('on');if(i===END.length-1){eh.innerHTML='<a href="credits.html">credits</a>';eh.classList.add('on')}},ws.length*110+500)}
 el.addEventListener('click',e=>{if(!e.target.closest('a')&&ready)next()});addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&ready)next()})}
-// the lotus pops in big, the board fills in behind it, then it hops onto square 1
+// opening
 async function start(){busy=true;document.body.classList.add('playing');for(const g of['lad','snk','mat','sh'])$(g).style.opacity=0
 const tiles=[...$('base').children],PX=400,PY=340,S0=2.9,[ex,ey]=at(1),D=72*13+420;tiles.forEach(t=>t.setAttribute('opacity',0))
 await tween(620,q=>{const e=1+2.4*Math.pow(q-1,3)+1.4*Math.pow(q-1,2);$('pin').setAttribute('opacity',Math.min(1,q*3));pin(PX,PY,S0*e,S0*e)});await wait(500)
